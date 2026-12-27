@@ -1,7 +1,6 @@
 # gdlint:ignore=max-public-methods
 class_name PresentationController
 extends RefCounted
-## Captures Draw once per tick and updates canvas transforms between ticks.
 
 const VIEW_W: float = CameraState.VIEW_W
 const VIEW_H: float = CameraState.VIEW_H
@@ -11,11 +10,9 @@ const MAX_PROFILE_SAMPLES: int = 3600
 var interpolation_auto: bool = true
 var interpolation_profile: bool = false
 var interpolation_camera_smoothing: bool = true
-## 设为 true 时按整数倍放大 384×216 像素画面（GameMaker 原版式锐利像素、无拉伸形变）；
-## 保持 false 则沿用原有的等比铺满行为。
+
 var integer_pixel_scale: bool = false
-## 设为 true 时关闭帧间插值，角色按 60Hz 离散跳帧（GameMaker 原版行为）；
-## 保持 false 则沿用 Godot 的平滑插值。
+
 var gm_discrete_frames: bool = false
 var tracked_actor: GMObject = null
 var presentation_draw_count: int = 0
@@ -63,7 +60,6 @@ var _actor_tracks: Dictionary = {}
 var _actor_track_offsets: Dictionary = {}
 var _actor_track_overrides: Dictionary = {}
 
-
 func initialize(
 	tree: SceneTree,
 	renderer: WorldRenderer,
@@ -81,12 +77,10 @@ func initialize(
 	RenderingServer.frame_pre_draw.connect(_present_interpolation)
 	refresh_output_layout()
 
-
 func configure(actor_provider: Callable, shadows_provider: Callable, smoothing_samples: int) -> void:
 	_tracked_actor_provider = actor_provider
 	_shadows_provider = shadows_provider
 	_camera_smoothing_samples = maxi(1, smoothing_samples)
-
 
 func update_interpolation_target() -> void:
 	var target: GMObject = _tracked_actor_provider.call() if _tracked_actor_provider.is_valid() else null
@@ -94,52 +88,42 @@ func update_interpolation_target() -> void:
 	if current != target or (current == null and tracked_actor != null):
 		track_actor(target)
 
-
 func sprite_shadows_enabled() -> bool:
 	return _shadows_provider.is_valid() and bool(_shadows_provider.call())
-
 
 func refresh_output_layout() -> void:
 	var window_size: Vector2 = _viewport.get_visible_rect().size
 	if window_size.x > 0.0 and window_size.y > 0.0:
 		_renderer.apply_output_layout(output_rect_for_size(window_size, OS.has_feature("android")))
 
-
 func output_to_view(position: Vector2) -> Vector2:
 	var rect: Rect2 = _renderer.output_rect
 	return (position - rect.position) * Vector2(VIEW_W / rect.size.x, VIEW_H / rect.size.y)
 
-
 func set_camera_follow(position: Vector2) -> void:
 	_presentation_camera_follow = position
-
 
 func clear_tracking() -> void:
 	if _actor_canvas_item.is_valid():
 		track_actor(null)
 
-
 func clear_instances() -> void:
 	_buckets.clear()
 	_depths.clear()
-
 
 func remove_instance(instance: GMObject, depth: float) -> void:
 	var bucket: Variant = _buckets.get(depth)
 	if bucket != null:
 		(bucket as Array).erase(instance)
 
-
 func begin_tick_profile() -> int:
 	return Time.get_ticks_usec() if interpolation_profile and tracked_actor != null else 0
-
 
 func end_tick_profile(start_us: int) -> void:
 	if start_us != 0:
 		if presentation_tick_ms.size() >= MAX_PROFILE_SAMPLES:
 			presentation_tick_ms.clear()
 		presentation_tick_ms.append(float(Time.get_ticks_usec() - start_us) / 1000.0)
-
 
 func dispose() -> void:
 	if RenderingServer.frame_pre_draw.is_connected(_present_interpolation):
@@ -163,7 +147,6 @@ func dispose() -> void:
 	_viewport = null
 	_tree = null
 
-
 func _present_interpolation() -> void:
 	if not _has_actor_sample or not _actor_canvas_item.is_valid():
 		return
@@ -178,7 +161,7 @@ func _present_interpolation() -> void:
 	var actor_transform: Transform2D = Transform2D(0.0, actor_offset)
 	RenderingServer.canvas_item_set_transform(_actor_canvas_item, actor_transform)
 	_renderer.set_sprite_shadow_offset(_actor_canvas_item, actor_transform)
-	# Screen-anchored Draw events record positions relative to the tick camera.
+
 	var camera_offset: Vector2 = cam - _tick_camera
 	for i: int in _instance_offsets.size():
 		var offset: Vector2 = (
@@ -197,7 +180,6 @@ func _present_interpolation() -> void:
 		if presentation_frame_ms.size() >= MAX_PROFILE_SAMPLES:
 			presentation_frame_ms.clear()
 		presentation_frame_ms.append(float(Time.get_ticks_usec() - start_us) / 1000.0)
-
 
 func track_actor(actor: GMObject) -> void:
 	tracked_actor = actor
@@ -226,7 +208,6 @@ func track_actor(actor: GMObject) -> void:
 			Vector2(_renderer.camera.camera_get_view_x(0), _renderer.camera.camera_get_view_y(0))
 		)
 
-
 func add_instance(inst: GMObject) -> void:
 	var b: Variant = _buckets.get(inst.depth)
 	if b == null:
@@ -235,11 +216,9 @@ func add_instance(inst: GMObject) -> void:
 	else:
 		(b as Array).append(inst)
 
-
 func depth_changed(inst: GMObject, old: float) -> void:
 	remove_instance(inst, old)
 	add_instance(inst)
-
 
 func draw_frame(tick_count: int, set_event_other: Callable) -> void:
 	var draw_start: int = Time.get_ticks_usec() if interpolation_profile and tracked_actor != null else 0
@@ -293,7 +272,7 @@ func draw_frame(tick_count: int, set_event_other: Callable) -> void:
 	var vy0: float = _renderer.camera.camera_get_view_y(0)
 	var vx1: float = vx0 + _renderer.camera.camera_get_view_width(0)
 	var vy1: float = vy0 + _renderer.camera.camera_get_view_height(0)
-	# The displayed camera may lag the logic camera during interpolation.
+
 	var cull_margin: float = 32.0 if tracked_actor != null else 0.0
 	var draw_depths: Array[float] = _depths
 	var track_buckets: Dictionary = {}
@@ -447,7 +426,6 @@ func draw_frame(tick_count: int, set_event_other: Callable) -> void:
 			presentation_draw_ms.clear()
 		presentation_draw_ms.append(float(Time.get_ticks_usec() - draw_start) / 1000.0)
 
-
 func _smooth_presentation_camera(position: Vector2) -> Vector2:
 	_presentation_camera_snap = false
 	if not interpolation_camera_smoothing:
@@ -467,7 +445,6 @@ func _smooth_presentation_camera(position: Vector2) -> Vector2:
 		total += sample
 	return total / float(_presentation_camera_history.size())
 
-
 func _begin_interpolated_layer(layer: LayerManager.GMLayer, tick_count: int) -> void:
 	_renderer.reset_draw_transform()
 	var slot: int = _layer_offsets.size()
@@ -486,27 +463,23 @@ func _begin_interpolated_layer(layer: LayerManager.GMLayer, tick_count: int) -> 
 	var kinds: Vector2i = _layer_manager.background_draw_kinds(layer)
 	var has_sprite: bool = kinds.x != 0
 	var has_colour: bool = kinds.y != 0
-	# A mixed colour/sprite layer cannot be moved safely as one item.
+
 	if has_colour and has_sprite:
 		offset = Vector2.ZERO
 	_layer_offsets.append(offset)
 	_layer_camera_fixed.append(has_colour and not has_sprite)
 	_renderer.begin_world_item(_layer_canvas_items[slot])
 
-
 func _end_interpolated_item() -> void:
 	_renderer.end_world_item()
-
 
 func _draw_parts_at(depth: float, sprite_shadows: bool) -> void:
 	_renderer.set_sprite_shadows(sprite_shadows)
 	_particles.draw_at(depth, _draw_particle_rect)
 	_renderer.set_sprite_shadows(false)
 
-
 func _draw_particle_rect(rect: Rect2, color: Color) -> void:
 	_renderer.draw_solid_rect(rect, color)
-
 
 func output_rect_for_size(window_size: Vector2, fill_screen: bool) -> Rect2:
 	if fill_screen and not integer_pixel_scale:
@@ -517,7 +490,6 @@ func output_rect_for_size(window_size: Vector2, fill_screen: bool) -> Rect2:
 	var output_size: Vector2 = (Vector2(VIEW_W, VIEW_H) * scale).floor().max(Vector2.ONE)
 	return Rect2(((window_size - output_size) / 2.0).floor(), output_size)
 
-# Generic multi-actor tracks; no simulation or network dependency.
 func push_actor_sample(
 	track_id: int,
 	tick: int,
@@ -555,7 +527,6 @@ func push_actor_sample(
 		samples.pop_front()
 	_actor_tracks[track_id] = samples
 
-
 func touch_actor_sample(track_id: int, tick: int) -> void:
 	var samples: Array = _actor_tracks.get(track_id, [])
 	if samples.is_empty() or tick <= int(samples[-1].tick):
@@ -566,7 +537,6 @@ func touch_actor_sample(track_id: int, tick: int) -> void:
 	if samples.size() > 8:
 		samples.pop_front()
 	_actor_tracks[track_id] = samples
-
 
 func sample_actor_track(track_id: int, render_tick: float) -> Dictionary:
 	var sample: Dictionary = {}
@@ -624,7 +594,6 @@ func sample_actor_track(track_id: int, render_tick: float) -> Dictionary:
 		sample["position"] = (sample["position"] as Vector2) + (offset_entry["offset"] as Vector2)
 	return sample
 
-
 func present_actor_tracks(render_tick: float, camera_position: Vector2 = Vector2.INF) -> int:
 	if _renderer == null:
 		return _count_presentable_tracks(render_tick)
@@ -640,7 +609,6 @@ func present_actor_tracks(render_tick: float, camera_position: Vector2 = Vector2
 	_renderer.reset_draw_transform()
 	return drawn
 
-
 func _count_presentable_tracks(render_tick: float) -> int:
 	var track_ids: Dictionary = _collect_actor_track_ids()
 	var drawn: int = 0
@@ -648,7 +616,6 @@ func _count_presentable_tracks(render_tick: float) -> int:
 		if not sample_actor_track(track_id, render_tick).is_empty():
 			drawn += 1
 	return drawn
-
 
 func _collect_actor_track_ids() -> Dictionary:
 	var track_ids: Dictionary = {}
@@ -658,13 +625,11 @@ func _collect_actor_track_ids() -> Dictionary:
 		track_ids[track_id] = true
 	return track_ids
 
-
 func _lerp_actor_angle(prev_deg: float, curr_deg: float, fraction: float) -> float:
 	var diff: float = fposmod(curr_deg - prev_deg + 180.0, 360.0) - 180.0
 	if absf(diff) > 120.0:
 		return prev_deg if fraction < 1.0 else curr_deg
 	return prev_deg + diff * fraction
-
 
 func _collect_actor_tracks_by_depth(render_tick: float) -> Dictionary:
 	var buckets: Dictionary = {}
@@ -681,7 +646,6 @@ func _collect_actor_tracks_by_depth(render_tick: float) -> Dictionary:
 		(buckets[d] as Array).append(sample)
 	return buckets
 
-
 func _draw_actor_tracks(render_tick: float, allow_shadows: bool = false) -> int:
 	if _renderer == null:
 		return _count_presentable_tracks(render_tick)
@@ -692,7 +656,6 @@ func _draw_actor_tracks(render_tick: float, allow_shadows: bool = false) -> int:
 		if _draw_single_actor_sample(sample, allow_shadows):
 			drawn += 1
 	return drawn
-
 
 func _draw_single_actor_sample(sample: Dictionary, allow_shadows: bool = false) -> bool:
 	if sample.is_empty() or not bool(sample.get("visible", true)):
@@ -742,7 +705,6 @@ func _draw_single_actor_sample(sample: Dictionary, allow_shadows: bool = false) 
 		_renderer.draw_solid_rect(Rect2(bx, by, 10.0, 4.0), badge_color)
 	return true
 
-
 func set_actor_track_offset(track_id: int, offset: Vector2, decay_frames: int = 5) -> void:
 	if offset.length_squared() <= 0.0001:
 		_actor_track_offsets.erase(track_id)
@@ -753,7 +715,6 @@ func set_actor_track_offset(track_id: int, offset: Vector2, decay_frames: int = 
 		"step": offset / float(frames),
 		"remaining": frames,
 	}
-
 
 func step_actor_track_offsets(steps: float = 1.0) -> void:
 	if _actor_track_offsets.is_empty() or steps <= 0.0:
@@ -768,12 +729,10 @@ func step_actor_track_offsets(steps: float = 1.0) -> void:
 			entry["offset"] = next_offset
 			entry["remaining"] = ceili(remaining)
 
-
 func get_actor_track_offset(track_id: int) -> Vector2:
 	if not _actor_track_offsets.has(track_id):
 		return Vector2.ZERO
 	return (_actor_track_offsets[track_id] as Dictionary)["offset"] as Vector2
-
 
 func set_actor_track_override(
 	track_id: int,
@@ -815,16 +774,13 @@ func set_actor_track_override(
 		"casts_shadow": casts_shadow,
 	}
 
-
 func clear_actor_track_override(track_id: int) -> void:
 	_actor_track_overrides.erase(track_id)
-
 
 func remove_actor_track(track_id: int) -> void:
 	_actor_tracks.erase(track_id)
 	_actor_track_offsets.erase(track_id)
 	_actor_track_overrides.erase(track_id)
-
 
 func clear_actor_tracks() -> void:
 	actor_tracks_overlay_enabled = false
