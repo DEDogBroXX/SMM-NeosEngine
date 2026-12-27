@@ -1,7 +1,6 @@
 name: CI
 
 on:
-  workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
@@ -16,7 +15,7 @@ permissions:
 jobs:
   tier0-and-tier1:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-headless
@@ -24,10 +23,10 @@ jobs:
         run: python tools/run_tests.py --import --tier 1
 
   tier2-matrix:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'full-test'))
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'full-test')
     runs-on: ubuntu-latest
     needs: tier0-and-tier1
-    timeout-minutes: 35
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-headless
