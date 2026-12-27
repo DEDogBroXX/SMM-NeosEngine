@@ -1,5 +1,4 @@
 extends Node
-## Alea M3 SMB1 ?-block 4-tuple eligibility, item source separation, and despawn tests (B-01..B-05).
 
 const Driver = preload("res://net/rules/multiplayer_match_driver.gd")
 
@@ -27,29 +26,24 @@ func _test_b01_b03_mushroom_4tuple_and_death_recovery() -> void:
 	room.initialize_match([{"slot": 0, "join_order": 0}, {"slot": 1, "join_order": 1}], 300)
 	room.blocks.register_block("q_mush", MultiplayerRulesConfig.ItemKind.MUSHROOM, 2)
 
-	# A bumps -> spawns pickup #1.
 	var r1: Dictionary = room.blocks.try_activate_block("q_mush", 0, 0, 10, cfg)
 	_check(bool(r1["dispensed"]), "B-01: A first bump dispenses mushroom #1")
 	var p1_id: int = int(r1["pickup_id"])
 
-	# While #1 is still on the field, A cannot dispense another.
 	var r_field: Dictionary = room.blocks.try_activate_block("q_mush", 0, 0, 12, cfg)
 	_check(not bool(r_field["dispensed"]) and str(r_field["reason"]) == "active_pickup_on_field",
 		"B-03: Block refuses restock while spawned pickup is still active")
 
-	# B steals pickup #1 -> A has not collected yet, so A can re-bump for #2.
 	room.blocks.record_pickup_collected(p1_id, 1, 0)
 	var r2: Dictionary = room.blocks.try_activate_block("q_mush", 0, 0, 20, cfg)
 	_check(bool(r2["dispensed"]), "B-01/B-03: After B steals #1, A can re-bump for #2")
 	var p2_id: int = int(r2["pickup_id"])
 
-	# B steals #2 too (2-player cap reached) -> A has NO 3rd bump.
 	room.blocks.record_pickup_collected(p2_id, 1, 0)
 	var r3: Dictionary = room.blocks.try_activate_block("q_mush", 0, 0, 30, cfg)
 	_check(not bool(r3["dispensed"]) and bool(r3["show_empty"]),
 		"B-01/B-03: After B steals #2, A has no 3rd bump and block is empty")
 
-	# Separate block where A collects #1 and takes non-fatal damage (life_gen still 0) -> A cannot re-bump.
 	room.blocks.register_block("q_self", MultiplayerRulesConfig.ItemKind.MUSHROOM, 2)
 	var rs1: Dictionary = room.blocks.try_activate_block("q_self", 0, 0, 40, cfg)
 	room.blocks.record_pickup_collected(int(rs1["pickup_id"]), 0, 0)
@@ -57,7 +51,6 @@ func _test_b01_b03_mushroom_4tuple_and_death_recovery() -> void:
 	_check(not bool(rs2["dispensed"]) and str(rs2["reason"]) == "already_collected_this_life",
 		"B-03: A taking damage without dying does not restore eligibility")
 
-	# A dies (life_gen becomes 1) -> personal eligibility restored once for new life.
 	var death_res: Dictionary = room.record_player_death(0, Vector2(64.0, 320.0))
 	_check(int(death_res["life_gen"]) == 1, "B-03: A death increments life_gen to 1")
 	var r_after_death: Dictionary = room.blocks.try_activate_block("q_mush", 0, 1, 60, cfg)
@@ -96,7 +89,6 @@ func _test_b04_external_shell_force_and_despawn_recovery() -> void:
 			var r: Dictionary = room.blocks.try_activate_block("q_shell", -1, 0, 10 + attempt, cfg, true)
 			if bool(r["dispensed"]):
 				dispensed_count += 1
-				# Simulate spawned item falling into pit / despawning.
 				room.blocks.record_pickup_despawned(int(r["pickup_id"]), "pit")
 		_check(dispensed_count == p_count,
 			"B-04: External shell hits in %dp room dispense exact cap (%d)" % [p_count, dispensed_count])
@@ -107,7 +99,6 @@ func _test_b02_b05_item_source_separation_and_lifecycles() -> void:
 	var room: MatchRoomState = MatchRoomState.new(cfg)
 	room.initialize_match([{"slot": 0, "join_order": 0}, {"slot": 1, "join_order": 1}], 300)
 
-	# Star and Coin blocks do not share Mushroom multi-dispense quota.
 	room.blocks.register_block("q_coin", MultiplayerRulesConfig.ItemKind.COIN, 2)
 	room.blocks.register_block("q_star", MultiplayerRulesConfig.ItemKind.STAR, 2)
 	var c1: Dictionary = room.blocks.try_activate_block("q_coin", 0, 0, 5, cfg)
@@ -117,7 +108,6 @@ func _test_b02_b05_item_source_separation_and_lifecycles() -> void:
 	var s2: Dictionary = room.blocks.try_activate_block("q_star", 1, 0, 8, cfg)
 	_check(bool(s1["dispensed"]) and not bool(s2["dispensed"]), "B-02: Star block single-dispense separate from mushroom")
 
-	# Loose mushroom vs P-Switch source lifecycle.
 	var loose_policy: Dictionary = cfg.source_respawn_policy[MultiplayerRulesConfig.ItemSource.LOOSE]
 	room.zones.register_zone_entity(
 		"loose_mush_1",
@@ -138,7 +128,6 @@ func _test_b02_b05_item_source_separation_and_lifecycles() -> void:
 	room.zones.set_player_zone(0, "SUB1")
 	room.zones.set_entity_state("loose_mush_1", ZoneOccupancyState.EntityState.DESPAWNED)
 	room.zones.set_entity_state("pswitch_1", ZoneOccupancyState.EntityState.CONSUMED)
-	# Both players leave SUB1 -> A re-enters SUB1.
 	room.zones.set_player_zone(0, "MAIN")
 	var reenter: Dictionary = room.zones.set_player_zone(0, "SUB1")
 	_check(bool(reenter["reentered_empty_zone"]), "B-05: SUB1 re-entry after empty detected")
@@ -190,7 +179,6 @@ func _test_live_world_block_and_powerup_hooks() -> void:
 	_check(mush != null and int(mush.get("net_pickup_id")) > 0,
 		"Live ?-block sprouts tagged obj_mushroom with net_pickup_id")
 
-	# While P1's mushroom #1 is still on the field, P1 cannot bump again, but P2 CAN bump for mushroom #2.
 	prev_other = GM.other
 	GM.other = p0
 	blk.bump_from_below()
@@ -211,9 +199,8 @@ func _test_live_world_block_and_powerup_hooks() -> void:
 		mush.x = p1.x
 		mush.y = p1.y
 		_step_ticks(3)
-	_check(blk.sprite_index == A.spr_SMB_block, "Live ?-block remains bumpable after B steals first mushroom")
+	_check(blk.sprite_index == A.spr_SMB_empty_block, "Live ?-block shows empty after both player shares are dispensed")
 
-	# Destroying remaining mushrooms releases active pickup tracking cleanly.
 	for rem_mush: GMObject in GM.with_list(A.obj_mushroom):
 		rem_mush.instance_destroy()
 	var blk_id: String = "blk_%d_%d" % [roundi(blk.xstart), roundi(blk.ystart)]
