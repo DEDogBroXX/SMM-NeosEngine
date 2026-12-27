@@ -1,8 +1,7 @@
-# 放进 fork 后的仓库：.github/workflows/build-android.yml
-# 实测可用：Godot 4.7.2 + Android SDK + 导出模板，编译 SMM-NeosEngine 0.1.0 Android APK
 name: Build SMM-NeosEngine Android APK
 
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
 
 env:
   GODOT_VERSION: '4.7.2'
@@ -10,6 +9,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -33,21 +33,27 @@ jobs:
 
       - name: Install Godot and export templates
         run: |
-          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
-          unzip -q godot.zip -o /usr/local/bin
-          chmod +x /usr/local/bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-          sudo mv /usr/local/bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/godot-download
+          cd ~/godot-download
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
           mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
-          curl -sL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           unzip -q templates.tpz
           cp -r templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
           godot --version
 
-      - name: Export Android APK (debug-signed)
-        run: godot --headless --path port --export-debug "Android" SMM-NeosEngine.apk
+      - name: Import project
+        run: godot --headless --path port --import --quit
+
+      - name: Export Android APK
+        run: godot --headless --path port --export-debug "Android" "$GITHUB_WORKSPACE/SMM-NeosEngine.apk"
 
       - name: Verify APK
         run: |
+          ls -lh SMM-NeosEngine.apk
           $ANDROID_HOME/build-tools/36.1.0/apksigner verify SMM-NeosEngine.apk
           $ANDROID_HOME/build-tools/36.1.0/aapt dump badging SMM-NeosEngine.apk | head -6
 
@@ -55,3 +61,4 @@ jobs:
         with:
           name: SMM-NeosEngine-apk
           path: SMM-NeosEngine.apk
+          if-no-files-found: error
