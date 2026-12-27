@@ -12,6 +12,10 @@ const MP_CONTROLLER = preload("res://ui/hd/multiplayer/mp_ui_controller.gd")
 const LOAD_GUARDABOT = preload("res://objects/ui/obj_load_guardabot.gd")
 const INSPECTOR_CLICK_DISTANCE: float = 6.0
 
+## 设为 false 时关闭 SMM2 风格高分辨率矢量界面，回到 GameMaker 原版 384×216 像素菜单。
+## 这是"观感更像 GameMaker"的总开关；想恢复 HD 界面把它改回 true 即可。
+var use_hd_ui: bool = false
+
 var enabled_for_tests: bool = false
 var touch_for_tests: bool = false
 var mp_controller: MP_CONTROLLER
@@ -71,7 +75,9 @@ func _ready() -> void:
 
 
 func uses_native_ui() -> bool:
-	return GM.auto_tick or enabled_for_tests or (mp_controller != null and mp_controller.has_active_ui_session())
+	if enabled_for_tests or (mp_controller != null and mp_controller.has_active_ui_session()):
+		return true
+	return use_hd_ui
 
 
 ## Legacy room controls can suppress their drawing and input when a replacement is mounted.
