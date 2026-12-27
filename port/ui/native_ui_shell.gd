@@ -1,6 +1,5 @@
 class_name NativeUIShell
 extends CanvasLayer
-## Owns native modal focus, platform layout and the bridge to the legacy rooms.
 
 const SETTINGS = preload("res://ui/native_settings_panel.tscn")
 const PAUSE = preload("res://ui/native_pause_panel.tscn")
@@ -12,8 +11,6 @@ const MP_CONTROLLER = preload("res://ui/hd/multiplayer/mp_ui_controller.gd")
 const LOAD_GUARDABOT = preload("res://objects/ui/obj_load_guardabot.gd")
 const INSPECTOR_CLICK_DISTANCE: float = 6.0
 
-## 设为 false 时关闭 SMM2 风格高分辨率矢量界面，回到 GameMaker 原版 384×216 像素菜单。
-## 这是"观感更像 GameMaker"的总开关；想恢复 HD 界面把它改回 true 即可。
 var use_hd_ui: bool = false
 
 var enabled_for_tests: bool = false
@@ -38,7 +35,6 @@ var _entered_clear_check_play: bool = false
 var _pending_upload_filename: String = ""
 
 @onready var hd_ui: HdUiRoot = $HdUiRoot
-
 
 func _ready() -> void:
 	layer = 20
@@ -73,21 +69,16 @@ func _ready() -> void:
 	_root.resized.connect(_update_layout)
 	_update_layout()
 
-
 func uses_native_ui() -> bool:
 	if enabled_for_tests or (mp_controller != null and mp_controller.has_active_ui_session()):
 		return true
 	return use_hd_ui
 
-
-## Legacy room controls can suppress their drawing and input when a replacement is mounted.
 func has_hd_room_overlay(room: int) -> bool:
 	return uses_native_ui() and GM.room == room and hd_ui.has_room_overlay(room)
 
-
 func has_hd_cursor() -> bool:
 	return uses_native_ui() and hd_ui != null and hd_ui.has_hd_cursor()
-
 
 func fade_from_black(duration: float = 0.6) -> void:
 	if not uses_native_ui():
@@ -100,7 +91,6 @@ func fade_from_black(duration: float = 0.6) -> void:
 	_fade_tween.tween_property(_fade, "color:a", 0.0, duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	_fade_tween.tween_callback(_fade.hide)
 
-
 func show_settings() -> bool:
 	if not uses_native_ui() or _settings != null:
 		return false
@@ -110,7 +100,6 @@ func show_settings() -> bool:
 	_settings.dismissed.connect(_close_settings)
 	_mount(_settings)
 	return true
-
 
 func show_pause(resume: Callable, restart: Callable, leave: Callable) -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null:
@@ -127,7 +116,6 @@ func show_pause(resume: Callable, restart: Callable, leave: Callable) -> bool:
 	_mount(panel)
 	return true
 
-
 func show_library() -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null:
 		return false
@@ -143,7 +131,6 @@ func show_library() -> bool:
 		_pending_upload_filename = ""
 		panel.open_upload_for_file(target_file)
 	return true
-
 
 func start_clear_check_play(filename: String) -> bool:
 	if filename.is_empty() or not filename.to_lower().ends_with(".json"):
@@ -164,7 +151,6 @@ func start_clear_check_play(filename: String) -> bool:
 	GM.room_goto(A.rm_guardabot_play)
 	return true
 
-
 func on_local_course_cleared() -> void:
 	if _clear_check_filename.is_empty() or GM.room != A.rm_guardabot_play:
 		return
@@ -178,7 +164,6 @@ func on_local_course_cleared() -> void:
 	_clear_check_filename = ""
 	_entered_clear_check_play = false
 
-
 func open_course_world_from_intro(section: String = "hub") -> void:
 	var target: String = section if not section.is_empty() else "hub"
 	if GM.room == A.rm_title:
@@ -187,7 +172,6 @@ func open_course_world_from_intro(section: String = "hub") -> void:
 		return
 	_pending_course_world_section = target
 	GM.run_at_next_tick(func() -> void: GM.room_goto(A.rm_title))
-
 
 func play_course_world_level(
 	filename: String = "",
@@ -218,7 +202,6 @@ func play_course_world_level(
 	G.editor.guardabot_play_mode = 0.0
 	GM.room_goto(A.rm_guardabot_play)
 	return true
-
 
 func show_course_world(initial_section: String = "hub") -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null:
@@ -267,7 +250,6 @@ func show_course_world(initial_section: String = "hub") -> bool:
 	_mount(panel)
 	return true
 
-
 func show_inspector(entity: GMObject) -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null or entity == null or entity._destroyed:
 		return false
@@ -281,7 +263,6 @@ func show_inspector(entity: GMObject) -> bool:
 	_mount(panel)
 	return true
 
-
 func show_multiplayer_lobby() -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
 		return false
@@ -291,7 +272,6 @@ func show_multiplayer_lobby() -> bool:
 	_panel = panel
 	_mount(panel)
 	return true
-
 
 func show_multiplayer_room() -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
@@ -303,7 +283,6 @@ func show_multiplayer_room() -> bool:
 	_mount(panel)
 	return true
 
-
 func show_multiplayer_pause() -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
 		return false
@@ -313,7 +292,6 @@ func show_multiplayer_pause() -> bool:
 	_panel = panel
 	_mount(panel)
 	return true
-
 
 func show_multiplayer_results(results: Dictionary = {}) -> bool:
 	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
@@ -325,14 +303,11 @@ func show_multiplayer_results(results: Dictionary = {}) -> bool:
 	_mount(panel)
 	return true
 
-
 func is_multiplayer_match_active() -> bool:
 	return mp_controller != null and mp_controller.is_match_active()
 
-
 func is_touch_controls_visible() -> bool:
 	return _touch != null and _touch.visible
-
 
 func close_panels() -> void:
 	_pressed_entity = null
@@ -346,7 +321,6 @@ func close_panels() -> void:
 	_shade.hide()
 	_update_touch()
 
-
 func _mount(panel: NativePanel) -> void:
 	_opened_in_room = GM.room
 	GM.set_ui_modal_blocked(true)
@@ -355,11 +329,9 @@ func _mount(panel: NativePanel) -> void:
 	_safe.add_child(panel)
 	_fit_panel(panel)
 
-
 func _remove(panel: NativePanel) -> void:
 	panel.hide()
 	panel.queue_free()
-
 
 func _close_settings() -> void:
 	_remove(_settings)
@@ -374,18 +346,15 @@ func _close_settings() -> void:
 	else:
 		close_panels()
 
-
 func _pause_action(action: Callable) -> void:
 	close_panels()
 	GM.run_at_next_tick(action)
-
 
 func _close_library() -> void:
 	var from_editor: bool = G.editor.opened_from_editor == 1.0
 	close_panels()
 	G.editor.opened_from_editor = 0.0
 	GM.room_goto(A.rm_editor if from_editor else A.rm_title)
-
 
 func _load_level(filename: String, editing: bool, directory: String = "") -> void:
 	LOAD_GUARDABOT.clear_active_play()
@@ -406,7 +375,6 @@ func _load_level(filename: String, editing: bool, directory: String = "") -> voi
 	else:
 		LOAD_GUARDABOT.active_play_directory = directory
 		GM.room_goto(A.rm_guardabot_play)
-
 
 func _physics_process(_delta: float) -> void:
 	hd_ui.sync_room(GM.room, uses_native_ui())
@@ -437,7 +405,6 @@ func _physics_process(_delta: float) -> void:
 		_pending_course_world_section = ""
 		show_course_world(target_section)
 	_update_touch()
-
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not uses_native_ui():
@@ -470,7 +437,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if not _is_inspection_click(_editor_position(event.position)):
 			_pressed_entity = null
 
-
 func _begin_inspection(position: Vector2) -> void:
 	var room_position: Vector2 = _editor_position(position)
 	var target: GMObject = _editor_entity_at(room_position)
@@ -484,7 +450,6 @@ func _begin_inspection(position: Vector2) -> void:
 	elif show_inspector(target):
 		get_viewport().set_input_as_handled()
 
-
 func _finish_inspection(position: Vector2) -> void:
 	if not is_instance_valid(_pressed_entity):
 		return
@@ -493,28 +458,24 @@ func _finish_inspection(position: Vector2) -> void:
 	var room_position: Vector2 = _editor_position(position)
 	if not _is_inspection_click(room_position):
 		return
-	# Let the legacy mouse release end the drag before a modal clears pending input.
+
 	GM.run_at_next_tick(func() -> void:
 		GM.run_at_next_tick(_inspect_clicked_entity.bind(entity, room_position))
 	)
 
-
 func _is_inspection_click(room_position: Vector2) -> bool:
 	return room_position.is_finite() and _inspection_press_position.distance_to(room_position) <= INSPECTOR_CLICK_DISTANCE
-
 
 func _inspect_clicked_entity(reference: WeakRef, room_position: Vector2) -> void:
 	var entity: GMObject = reference.get_ref() as GMObject
 	if entity != null and _editor_entity_at(room_position) == entity:
 		show_inspector(entity)
 
-
 func _editor_entity_at(room_position: Vector2) -> GMObject:
 	if GM.room != A.rm_editor or not room_position.is_finite():
 		return null
 	var manager: EditorManager = GM.instance_find(A.obj_editormanager, 0) as EditorManager
 	return EditorBrush.select_entity(manager, room_position) if manager != null else null
-
 
 func _editor_position(position: Vector2) -> Vector2:
 	var output: Rect2 = GM.output_rect()
@@ -525,7 +486,6 @@ func _editor_position(position: Vector2) -> Vector2:
 	var extent: Vector2 = Vector2(GM.camera_get_view_width(camera), GM.camera_get_view_height(camera))
 	return origin + (position - output.position) * extent / output.size
 
-
 func _request_pause() -> void:
 	if is_multiplayer_match_active():
 		show_multiplayer_pause()
@@ -534,7 +494,6 @@ func _request_pause() -> void:
 	if manager != null and manager.editor == 0.0:
 		GM.run_at_next_tick(manager.request_pause.bind(true))
 
-
 func _update_touch() -> void:
 	var active: bool = touch_for_tests or (OS.has_feature("android") and G.config.touch_controls == 1.0)
 	var level: LevelManager = GM.instance_find(A.obj_levelmanager, 0) as LevelManager if active else null
@@ -542,7 +501,6 @@ func _update_touch() -> void:
 	var single_ok: bool = playable and level != null and level.editor == 0.0
 	var mp_ok: bool = active and is_multiplayer_match_active()
 	_touch.visible = (single_ok or mp_ok) and _panel == null and _settings == null
-
 
 func _update_layout() -> void:
 	var area: Rect2 = Rect2(Vector2.ZERO, _root.size)
@@ -560,7 +518,6 @@ func _update_layout() -> void:
 		_fit_panel(_panel)
 	if _settings != null:
 		_fit_panel(_settings)
-
 
 func _fit_panel(panel: NativePanel) -> void:
 	if panel.is_full_viewport():
