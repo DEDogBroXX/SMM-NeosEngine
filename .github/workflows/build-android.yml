@@ -1,0 +1,57 @@
+# 放进 fork 后的仓库：.github/workflows/build-android.yml
+# 实测可用：Godot 4.7.2 + Android SDK + 导出模板，编译 SMM-NeosEngine 0.1.0 Android APK
+name: Build SMM-NeosEngine Android APK
+
+on: [workflow_dispatch]
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+
+      - name: Create debug keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Install Godot and export templates
+        run: |
+          curl -sL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip -o /usr/local/bin
+          chmod +x /usr/local/bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64
+          sudo mv /usr/local/bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          curl -sL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz
+          cp -r templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          godot --version
+
+      - name: Export Android APK (debug-signed)
+        run: godot --headless --path port --export-debug "Android" SMM-NeosEngine.apk
+
+      - name: Verify APK
+        run: |
+          $ANDROID_HOME/build-tools/36.1.0/apksigner verify SMM-NeosEngine.apk
+          $ANDROID_HOME/build-tools/36.1.0/aapt dump badging SMM-NeosEngine.apk | head -6
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMM-NeosEngine-apk
+          path: SMM-NeosEngine.apk
