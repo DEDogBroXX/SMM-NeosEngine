@@ -11,6 +11,12 @@ const MAX_PROFILE_SAMPLES: int = 3600
 var interpolation_auto: bool = true
 var interpolation_profile: bool = false
 var interpolation_camera_smoothing: bool = true
+## 设为 true 时按整数倍放大 384×216 像素画面（GameMaker 原版式锐利像素、无拉伸形变）；
+## 保持 false 则沿用原有的等比铺满行为。
+var integer_pixel_scale: bool = false
+## 设为 true 时关闭帧间插值，角色按 60Hz 离散跳帧（GameMaker 原版行为）；
+## 保持 false 则沿用 Godot 的平滑插值。
+var gm_discrete_frames: bool = false
 var tracked_actor: GMObject = null
 var presentation_draw_count: int = 0
 var presentation_tick_ms: Array[float] = []
@@ -164,7 +170,7 @@ func _present_interpolation() -> void:
 	if _tree.paused:
 		return
 	var start_us: int = Time.get_ticks_usec() if interpolation_profile else 0
-	var fraction: float = Engine.get_physics_interpolation_fraction()
+	var fraction: float = 1.0 if gm_discrete_frames else Engine.get_physics_interpolation_fraction()
 	var actor_offset: Vector2 = _actor_previous.lerp(_actor_current, fraction) - _actor_current + _actor_subpixel
 	_displayed_actor = _actor_previous.lerp(_actor_current, fraction)
 	var cam: Vector2 = _camera_previous.lerp(_camera_current, fraction)
@@ -503,9 +509,11 @@ func _draw_particle_rect(rect: Rect2, color: Color) -> void:
 
 
 func output_rect_for_size(window_size: Vector2, fill_screen: bool) -> Rect2:
-	if fill_screen:
+	if fill_screen and not integer_pixel_scale:
 		return Rect2(Vector2.ZERO, window_size)
 	var scale: float = minf(window_size.x / VIEW_W, window_size.y / VIEW_H)
+	if integer_pixel_scale:
+		scale = maxf(1.0, floorf(scale))
 	var output_size: Vector2 = (Vector2(VIEW_W, VIEW_H) * scale).floor().max(Vector2.ONE)
 	return Rect2(((window_size - output_size) / 2.0).floor(), output_size)
 
