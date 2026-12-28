@@ -54,7 +54,15 @@ jobs:
         run: godot --headless --path port --import --quit
 
       - name: Export Android APK
-        run: godot --headless --path port --export-debug "Android" "$GITHUB_WORKSPACE/SMM-NeosEngine.apk"
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/port/android/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: smmne
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: smmne123456
+        run: |
+          test -f port/android/release.keystore
+          sed -i "s|^keystore/release=.*|keystore/release=\"$GITHUB_WORKSPACE/port/android/release.keystore\"|" port/export_presets.cfg
+          grep -n "^keystore/" port/export_presets.cfg
+          godot --headless --path port --export-release "Android" "$GITHUB_WORKSPACE/SMM-NeosEngine.apk"
 
       - name: Verify APK
         run: |
