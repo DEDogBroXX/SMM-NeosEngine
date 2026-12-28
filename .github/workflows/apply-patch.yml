@@ -1,0 +1,39 @@
+name: Apply patch zip
+
+on:
+  push:
+    paths:
+      - patch.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract patch into repository
+        run: |
+          unzip -o patch.zip 'port/*' 'tools/*'
+          rm -f patch.zip .github/workflows/apply-patch.yml
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Apply SMM-NeosEngine update (touch controls, performance, zh-CN, torpedo launcher)"
+            git push
+          fi
+
+      - name: Trigger Android build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-android.yml --ref "${GITHUB_REF_NAME}"
