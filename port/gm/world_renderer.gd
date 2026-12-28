@@ -326,11 +326,11 @@ func draw_sprite_ext(
 		_sprite_anchor = Vector2(px, py)
 		_has_sprite_anchor = true
 	var s: GMSprite = _sprites[spr]
-	var tex: Texture2D = s.texture()
+	var f: int = sprite_frame(s, subimg)
+	var tex: Texture2D = s.frame_texture(f)
 	if tex == null:
 		return
-	var f: int = sprite_frame(s, subimg)
-	var src: Rect2 = Rect2(f * s.width, 0.0, s.width, s.height)
+	var src: Rect2 = s.frame_src_rect(f)
 	if xs == 1.0 and ys == 1.0 and rot == 0.0:
 		_draw_sprite_region(
 			tex.get_rid(), Rect2(px - s.xo, py - s.yo, s.width, s.height), src, _compatibility.gm_color(col, alpha)
@@ -365,10 +365,10 @@ func draw_sprite_part_ext(
 	if not sprite_exists(spr):
 		return
 	var s: GMSprite = _sprites[spr]
-	var tex: Texture2D = s.texture()
+	var f: int = sprite_frame(s, subimg)
+	var tex: Texture2D = s.frame_texture(f)
 	if tex == null:
 		return
-	var f: int = sprite_frame(s, subimg)
 	if left < 0.0:
 		w += left
 		px -= left * xs
@@ -382,10 +382,11 @@ func draw_sprite_part_ext(
 	if w <= 0.0 or h <= 0.0:
 		return
 	var transform: Transform2D = Transform2D(0.0, Vector2(xs, ys), 0.0, Vector2(px, py))
+	var part_src: Rect2 = s.frame_src_rect(f)
 	_draw_sprite_region(
 		tex.get_rid(),
 		Rect2(0.0, 0.0, w, h),
-		Rect2(f * s.width + left, top, w, h),
+		Rect2(part_src.position.x + left, top, w, h),
 		_compatibility.gm_color(col, alpha),
 		transform
 	)
@@ -401,14 +402,14 @@ func draw_sprite_stretched_ext(
 	if not sprite_exists(spr):
 		return
 	var s: GMSprite = _sprites[spr]
-	var tex: Texture2D = s.texture()
+	var f: int = sprite_frame(s, subimg)
+	var tex: Texture2D = s.frame_texture(f)
 	if tex == null:
 		return
-	var f: int = sprite_frame(s, subimg)
 	_draw_sprite_region(
 		tex.get_rid(),
 		Rect2(px, py, w, h),
-		Rect2(f * s.width, 0.0, s.width, s.height),
+		s.frame_src_rect(f),
 		_compatibility.gm_color(col, alpha)
 	)
 
@@ -694,19 +695,22 @@ func _draw_text_impl(
 				font.draw_string(_ci, Vector2(ox, baseline), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fd["size"], c)
 		else:
 			var s: GMSprite = _sprites[fd["spr"]]
-			var tex: Texture2D = s.texture()
-			if tex == null:
+			if s.texture() == null:
 				continue
 			var adv: float = float(s.width) + float(fd["sep"])
 			var m: Dictionary = fd["map"]
 			for ci: int in line.length():
 				var fr: Variant = m.get(line[ci])
 				if fr != null:
+					var gi: int = int(fr)
+					var gtex: Texture2D = s.frame_texture(gi)
+					if gtex == null:
+						continue
 					RenderingServer.canvas_item_add_texture_rect_region(
 						_ci,
 						Rect2(ox + adv * float(ci), ly, s.width, s.height),
-						tex.get_rid(),
-						Rect2(int(fr) * s.width, 0.0, s.width, s.height),
+						gtex.get_rid(),
+						s.frame_src_rect(gi),
 						c
 					)
 

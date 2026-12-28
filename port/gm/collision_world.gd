@@ -1,25 +1,14 @@
 class_name CollisionWorld
 extends RefCounted
-## GMS 碰撞查询的自实现（docs/port-plan.md §5）。
-##
-## 判定算法照 GameMaker HTML5 runner 的 collision compatibility 分支
-## （yyInstance.js 的 Collision_Rectangle / Collision_Point / Collision_Instance / Collision_Line，
-## yySprite.js 的 PreciseCollisionRectangle / PreciseCollisionPoint / OrigPreciseCollision）。
-## Contract: RC-05. Among multiple hits, return the earliest-created active instance.
-## 随旋转的矩形（collisionKind 5，只有 6 个装饰 sprite）没有做分离轴测试，按包围盒处理。
 
-## 格子边长。关卡按 16 像素对齐，16 像素一格时一块地砖正好只占一格。
 const CELL: float = 16.0
 const COL_BOX: int = GMSprite.COL_AABB
 const ALL: int = -3
 const NOONE: int = -4
 const INV_CELL: float = 1.0 / 16.0
-## 查询范围超过这么多格时改为扫实例表
 const MAX_QUERY_CELLS: int = 4096
 
-## 格子键 → 该格内的实例数组
 var grid: Dictionary = {}
-## 位置或遮罩变了、还没重新入格的实例
 var dirty: Array[GMObject] = []
 var _stamp: int = 0
 var _cand: Array = []
@@ -28,11 +17,25 @@ var _empty: Array = []
 
 var _instances: Array[GMObject]
 var _compatibility: GMCompatibility
+var _active_counts: Array[int] = []
 
 
 func initialize(instances: Array[GMObject], compatibility: GMCompatibility) -> void:
 	_instances = instances
 	_compatibility = compatibility
+
+
+func bind_active_counts(counts: Array[int]) -> void:
+	_active_counts = counts
+
+
+func _type_absent(oid: int) -> bool:
+	return (
+		oid >= 0
+		and not _active_counts.is_empty()
+		and oid < _active_counts.size()
+		and _active_counts[oid] == 0
+	)
 
 
 func add_dirty(instance: GMObject) -> void:
@@ -46,7 +49,6 @@ func remove_dirty(instance: GMObject) -> void:
 func dispose() -> void:
 	clear()
 	_cand.clear()
-	# Drop our reference to the shared registry without changing its contents.
 	_instances = []
 	_compatibility = null
 
@@ -111,7 +113,6 @@ func flush() -> void:
 	dirty.clear()
 
 
-## 取出包围盒可能与矩形 [l, r] × [t, b] 相交的实例（不去重于单格情形，调用方不得修改返回值）
 func _collect(l: float, t: float, r: float, b: float) -> Array:
 	if not dirty.is_empty():
 		flush()
@@ -143,7 +144,6 @@ func _collect(l: float, t: float, r: float, b: float) -> Array:
 	return _cand
 
 
-# ---------------------------------------------------------------- 查询
 
 func rectangle(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Variant, prec: bool, notme: bool) -> GMObject:
 	var oid: int = ALL
@@ -162,6 +162,8 @@ func rectangle(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Va
 		oid = int(obj)
 		if oid == NOONE:
 			return null
+	if _type_absent(oid):
+		return null
 	if not dirty.is_empty():
 		flush()
 	var bl: float = x1
@@ -174,12 +176,8 @@ func rectangle(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Va
 	if y2 < y1:
 		bt = y2
 		bb = y1
-	# 判定条件（runner 的 Collision_Rectangle，compatibility 模式）：
-	#   bl < bbox.right + 1 且 br >= bbox.left 且 bt < bbox.bottom + 1 且 bb >= bbox.top
 	var bl1: float = bl - 1.0
 	var bt1: float = bt - 1.0
-	# Grid bounds are integral. A cell ending before floor(bl) cannot intersect,
-	# even for a fractional query inside the last pixel of the next cell.
 	var gx0: int = floori(bl * INV_CELL)
 	var gy0: int = floori(bt * INV_CELL)
 	var gx1: int = floori(br * INV_CELL)
@@ -205,7 +203,6 @@ func rectangle(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Va
 			if best == null or inst._uid < best._uid:
 				best = inst
 		return best
-	# 跨多格的实例会被看到多次，重复判定不影响结果（取创建最早的）
 	for gy: int in range(gy0, gy1 + 1):
 		var ky: int = ((gy + 32768) & 0xFFFF) << 16
 		for gx: int in range(gx0, gx1 + 1):
@@ -251,6 +248,8 @@ func point(me: GMObject, px: float, py: float, obj: Variant, prec: bool, notme: 
 		oid = int(obj)
 		if oid == NOONE:
 			return null
+	if _type_absent(oid):
+		return null
 	var best: GMObject = null
 	for inst: GMObject in _collect(px, py, px, py):
 		if oinst != null:
@@ -267,7 +266,6 @@ func point(me: GMObject, px: float, py: float, obj: Variant, prec: bool, notme: 
 	return best
 
 
-## 单个实例对点的判定（鼠标事件也用它）。调用前实例的包围盒必须是最新的。
 func point_test(inst: GMObject, px: float, py: float, prec: bool) -> bool:
 	if inst._mask_spr == null:
 		return false
@@ -311,6 +309,8 @@ func line(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Variant
 		oid = int(obj)
 		if oid == NOONE:
 			return null
+	if _type_absent(oid):
+		return null
 	var best: GMObject = null
 	for inst: GMObject in _collect(minf(x1, x2) - 1.0, minf(y1, y2) - 1.0, maxf(x1, x2), maxf(y1, y2)):
 		if oinst != null:
@@ -327,7 +327,6 @@ func line(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Variant
 	return best
 
 
-## place_meeting / instance_place：把 me 假想放到 (px, py)，找与它重叠的 obj 实例（恒为精确判定）
 func place(me: GMObject, px: float, py: float, obj: Variant) -> GMObject:
 	var oid: int = ALL
 	var oinst: GMObject = null
@@ -345,6 +344,8 @@ func place(me: GMObject, px: float, py: float, obj: Variant) -> GMObject:
 		oid = int(obj)
 		if oid == NOONE:
 			return null
+	if _type_absent(oid):
+		return null
 	if not dirty.is_empty():
 		flush()
 	if me._bb_dirty:
@@ -393,7 +394,6 @@ func place(me: GMObject, px: float, py: float, obj: Variant) -> GMObject:
 	return best
 
 
-## Collision 事件用：a 与 b 在当前位置是否碰撞（精确判定）。两者的包围盒必须是最新的。
 func pair_test(a: GMObject, b: GMObject) -> bool:
 	if a == b or a._mask_spr == null or b._mask_spr == null:
 		return false
@@ -404,12 +404,10 @@ func pair_test(a: GMObject, b: GMObject) -> bool:
 	return true
 
 
-## 取出包围盒与 a 的包围盒相交的候选实例（Collision 事件用）
 func overlapping(a: GMObject) -> Array:
 	return _collect(a._bl - 1.0, a._bt - 1.0, a._br + 1.0, a._bbm + 1.0)
 
 
-# ---------------------------------------------------------------- 精确判定
 
 func _precise_rect(inst: GMObject, rl: float, rt: float, rr: float, rb: float) -> bool:
 	var s: GMSprite = inst._mask_spr
@@ -451,7 +449,6 @@ func _precise_rect(inst: GMObject, rl: float, rt: float, rr: float, rb: float) -
 	return false
 
 
-## runner 的 OrigPreciseCollision。a 假想位于 (ax, ay)，其包围盒为 al/at/ar/ab。
 func _precise_pair(a: GMObject, ax: float, ay: float, al: float, at: float, ar: float, ab: float, b: GMObject) -> bool:
 	var s1: GMSprite = a._mask_spr
 	var s2: GMSprite = b._mask_spr
@@ -562,7 +559,6 @@ func _line_test(inst: GMObject, x1: float, y1: float, x2: float, y2: float, prec
 		return false
 	if not prec or inst._colcheck == COL_BOX or inst._mask_spr.masks.is_empty():
 		return true
-	# runner 的 PreciseCollisionLine：沿主轴逐像素取样
 	var s: GMSprite = inst._mask_spr
 	var img: int = s.wrap_mask_index(floori(inst.image_index))
 	var xl: float = _compatibility.gm_round(x1)

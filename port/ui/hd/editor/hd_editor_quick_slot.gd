@@ -1,6 +1,5 @@
 class_name HdEditorQuickSlot
 extends BaseButton
-## HD quick-bar slot rendering a vector card frame with a crisp pixel-art sprite icon inside.
 
 const CARD_NORMAL: Texture2D = preload("res://ui/assets/editor/top_panel/btn_card.svg")
 const CARD_PRESSED: Texture2D = preload("res://ui/assets/editor/top_panel/btn_card_pressed.svg")
@@ -9,11 +8,11 @@ const CARD_TOP: Texture2D = preload("res://ui/assets/editor/top_panel/card_top.s
 const HOVER_RING: Texture2D = preload("res://ui/assets/common/hover.svg")
 
 const CATEGORY_COLORS: Array[Color] = [
-	Color("#17b7e5"), # Terrain / Blocks
-	Color("#e04fb8"), # Items
-	Color("#53c430"), # Enemies
-	Color("#f5b800"), # Gizmos
-	Color("#9074f0"), # Extra sound category
+	Color("#17b7e5"),
+	Color("#e04fb8"),
+	Color("#53c430"),
+	Color("#f5b800"),
+	Color("#9074f0"),
 ]
 
 var slot_index: int = 0
@@ -137,25 +136,23 @@ class _QuickSlotIcon extends Control:
 		var sprite: GMSprite = GM.sprites[owner_slot.sprite_id]
 		if sprite == null:
 			return
-		var tex: Texture2D = sprite.texture()
+		var frame_idx: int = clampi(owner_slot.sprite_frame, 0, maxi(0, sprite.frames - 1))
+		var tex: Texture2D = sprite.frame_texture(frame_idx)
 		if tex == null or sprite.width <= 0 or sprite.height <= 0:
 			return
-		var frame_idx: int = clampi(owner_slot.sprite_frame, 0, maxi(0, sprite.frames - 1))
+		var base_src: Rect2 = sprite.frame_src_rect(frame_idx)
 		var src_rect: Rect2
 		var avail: Vector2
 		var fit: float
 		var dst_size: Vector2
 		var center: Vector2 = Vector2(size.x * 0.5, size.y * (34.0 / 69.0))
 		if not owner_slot.is_custom_sprite and sprite.width == 22 and sprite.height == 34:
-			# Legacy card sprites (22x34) pad transparent margins around a 22x22 icon region at y=6..28.
-			src_rect = Rect2(float(frame_idx * 22), 6.0, 22.0, 22.0)
+			src_rect = Rect2(base_src.position.x, 6.0, 22.0, 22.0)
 			avail = Vector2(size.x * (58.0 / 66.0), size.y * (56.0 / 69.0))
 			fit = minf(avail.x / 22.0, avail.y / 22.0) * owner_slot._visual_scale
 			dst_size = Vector2(22.0, 22.0) * fit
 		else:
-			src_rect = Rect2(
-				float(frame_idx * sprite.width), 0.0, float(sprite.width), float(sprite.height)
-			)
+			src_rect = base_src
 			avail = Vector2(size.x * 0.78, size.y * 0.72)
 			fit = minf(avail.x / float(sprite.width), avail.y / float(sprite.height)) * owner_slot._visual_scale
 			dst_size = Vector2(float(sprite.width), float(sprite.height)) * fit

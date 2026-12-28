@@ -19,7 +19,7 @@
   "port/gm/a.gd": {"counts":{"constant-name":6201,"max-file-lines":1},"sha256":"c7484409b59e253e0217982f8433ce8e5466d7cae143a13e3070679fc432019e"},
   "port/gm/audio_manager.gd": {"counts":{},"sha256":"1ad021175c5f51be856231ae1817ee4eb9c217019b14aea417cdfbdc5f547e89"},
   "port/gm/camera_state.gd": {"counts":{},"sha256":"cbcd089e3f740d2c38200c60152dcc5f024c13a29f22b4e34dfe850e8165be12"},
-  "port/gm/collision_world.gd": {"counts":{"max-line-length":1,"max-returns":2},"sha256":"0ffed283fd8de6e6de08ff8b3478ab4844e81f0a331e25f2ccd8e7bb7282db07"},
+  "port/gm/collision_world.gd": {"counts": {"max-line-length": 1, "max-returns": 4}, "sha256": "96b198d8007b1fdd909c5f7aa78dbd16f1d4217c77db42f62e344f771f7a9e6e"},
   "port/gm/dynamic_sprites.gd": {"counts":{},"sha256":"9794913fa57853e050fa7537e2d0fb2c11842d56cc90d44443d471795991eb2f"},
   "port/gm/gm.gd": {"counts":{"max-file-lines":1,"max-public-methods":1},"sha256":"fff9859ef0a3b513a65fa885b915779dd3b0e14386549adebc07757c4c30fc86"},
   "port/gm/gm_class.gd": {"counts":{},"sha256":"3cd3128181f61e977a12421568e4030991acaba1137420c9b10ef791fd488959"},

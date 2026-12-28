@@ -1,7 +1,5 @@
 class_name HdCursorOverlay
 extends CanvasLayer
-## Renders the editor/menu pointer strictly above all HD and modal UI layers.
-## Currently renders the original pixel glove/eraser GMSprites; custom SVG textures can be swapped in here later.
 
 const PLAYER_SPRITES: Array[int] = [
 	A.spr_cursor_mario,
@@ -86,16 +84,13 @@ class _CursorCanvas extends Control:
 		var sprite: GMSprite = GM.sprites[sprite_id]
 		if sprite == null or sprite.width <= 0 or sprite.height <= 0:
 			return
-		var tex: Texture2D = sprite.texture()
-		if tex == null:
-			return
-
 		var canvas: Rect2 = HdUiFonts.canvas_rect(self)
 		var pixel_scale: float = minf(canvas.size.x / 384.0, canvas.size.y / 216.0)
 		var frame_idx: int = clampi(owner_overlay._frame_index, 0, maxi(0, sprite.frames - 1))
-		var src_rect: Rect2 = Rect2(
-			float(frame_idx * sprite.width), 0.0, float(sprite.width), float(sprite.height)
-		)
+		var tex: Texture2D = sprite.frame_texture(frame_idx)
+		if tex == null:
+			return
+		var src_rect: Rect2 = sprite.frame_src_rect(frame_idx)
 		var dst_pos: Vector2 = owner_overlay._pointer_pos - Vector2(sprite.xo + 1.0, sprite.yo + 1.0) * pixel_scale
 		var dst_size: Vector2 = Vector2(float(sprite.width), float(sprite.height)) * pixel_scale
 		draw_texture_rect_region(tex, Rect2(dst_pos, dst_size), src_rect)

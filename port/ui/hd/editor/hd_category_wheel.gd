@@ -1,6 +1,5 @@
 class_name HdCategoryWheel
 extends Control
-## HD vector SMM2 radial category wheel integrated with EditorPalettePages and EntityRegistry.
 
 const RING_SHADER: Shader = preload("res://ui/hd/editor/hd_palette_ring.gdshader")
 const SECTOR_SHADER: Shader = preload("res://ui/hd/editor/hd_palette_sector.gdshader")
@@ -989,22 +988,23 @@ class _PixelSpriteIcon extends Control:
 		var sprite: GMSprite = GM.sprites[_sprite_id]
 		if sprite == null:
 			return
-		var tex: Texture2D = sprite.texture()
+		var frame: int = clampi(_frame_idx, 0, maxi(0, sprite.frames - 1))
+		var tex: Texture2D = sprite.frame_texture(frame)
 		if tex == null or sprite.width <= 0 or sprite.height <= 0:
 			return
-		var frame: int = clampi(_frame_idx, 0, maxi(0, sprite.frames - 1))
+		var base_src: Rect2 = sprite.frame_src_rect(frame)
 		var src_rect: Rect2
 		var avail: Vector2
 		var fit: float
 		var dst_size: Vector2
 		var center: Vector2 = size * 0.5
 		if not _is_custom and sprite.width == 22 and sprite.height == 34:
-			src_rect = Rect2(float(frame * 22), 6.0, 22.0, 22.0)
+			src_rect = Rect2(base_src.position.x, 6.0, 22.0, 22.0)
 			avail = size * 0.80
 			fit = minf(avail.x / 22.0, avail.y / 22.0)
 			dst_size = Vector2(22.0, 22.0) * fit
 		else:
-			src_rect = Rect2(float(frame * sprite.width), 0.0, float(sprite.width), float(sprite.height))
+			src_rect = base_src
 			avail = size * 0.78
 			fit = minf(avail.x / float(sprite.width), avail.y / float(sprite.height))
 			dst_size = Vector2(float(sprite.width), float(sprite.height)) * fit

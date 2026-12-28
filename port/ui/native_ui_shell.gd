@@ -33,6 +33,7 @@ var _entered_course_world_play: bool = false
 var _clear_check_filename: String = ""
 var _entered_clear_check_play: bool = false
 var _pending_upload_filename: String = ""
+var _course_world_panel_active: bool = false
 
 @onready var hd_ui: HdUiRoot = $HdUiRoot
 
@@ -74,8 +75,14 @@ func uses_native_ui() -> bool:
 		return true
 	return use_hd_ui
 
+func _room_overlays_enabled() -> bool:
+	return use_hd_ui or enabled_for_tests
+
+func _panels_enabled() -> bool:
+	return uses_native_ui() or _course_world_panel_active
+
 func has_hd_room_overlay(room: int) -> bool:
-	return uses_native_ui() and GM.room == room and hd_ui.has_room_overlay(room)
+	return _room_overlays_enabled() and GM.room == room and hd_ui.has_room_overlay(room)
 
 func has_hd_cursor() -> bool:
 	return uses_native_ui() and hd_ui != null and hd_ui.has_hd_cursor()
@@ -92,7 +99,7 @@ func fade_from_black(duration: float = 0.6) -> void:
 	_fade_tween.tween_callback(_fade.hide)
 
 func show_settings() -> bool:
-	if not uses_native_ui() or _settings != null:
+	if not _panels_enabled() or _settings != null:
 		return false
 	if _panel != null:
 		_panel.hide()
@@ -102,7 +109,7 @@ func show_settings() -> bool:
 	return true
 
 func show_pause(resume: Callable, restart: Callable, leave: Callable) -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null:
+	if not _panels_enabled() or _panel != null or _settings != null:
 		return false
 	var panel: NativePausePanel = PAUSE.instantiate() as NativePausePanel
 	panel.can_restart = G.session.post_level == 0.0 and (G.session.lives > 1.0 or G.session.challenge_mode == 0.0)
@@ -117,7 +124,7 @@ func show_pause(resume: Callable, restart: Callable, leave: Callable) -> bool:
 	return true
 
 func show_library() -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null:
+	if not _panels_enabled() or _panel != null or _settings != null:
 		return false
 	var panel: NativeLevelBrowser = BROWSER.instantiate() as NativeLevelBrowser
 	panel.dismissed.connect(_close_library)
@@ -204,7 +211,11 @@ func play_course_world_level(
 	return true
 
 func show_course_world(initial_section: String = "hub") -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null:
+	if _panel != null or _settings != null:
+		return false
+	if not uses_native_ui():
+		_course_world_panel_active = true
+	if not _panels_enabled():
 		return false
 	var panel: HdCourseWorld = COURSE_WORLD.instantiate() as HdCourseWorld
 	panel.open_initial_section(initial_section)
@@ -251,7 +262,7 @@ func show_course_world(initial_section: String = "hub") -> bool:
 	return true
 
 func show_inspector(entity: GMObject) -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null or entity == null or entity._destroyed:
+	if not _panels_enabled() or _panel != null or _settings != null or entity == null or entity._destroyed:
 		return false
 	var definition: EntityDef = EntityRegistry.by_editor_instance(entity)
 	if definition == null or definition.editable_props.is_empty():
@@ -264,7 +275,7 @@ func show_inspector(entity: GMObject) -> bool:
 	return true
 
 func show_multiplayer_lobby() -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
+	if not _panels_enabled() or _panel != null or _settings != null or mp_controller == null:
 		return false
 	var panel: NativePanel = mp_controller.open_lobby()
 	if panel == null:
@@ -274,7 +285,7 @@ func show_multiplayer_lobby() -> bool:
 	return true
 
 func show_multiplayer_room() -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
+	if not _panels_enabled() or _panel != null or _settings != null or mp_controller == null:
 		return false
 	var panel: NativePanel = mp_controller.open_room()
 	if panel == null:
@@ -284,7 +295,7 @@ func show_multiplayer_room() -> bool:
 	return true
 
 func show_multiplayer_pause() -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
+	if not _panels_enabled() or _panel != null or _settings != null or mp_controller == null:
 		return false
 	var panel: NativePanel = mp_controller.open_pause()
 	if panel == null:
@@ -294,7 +305,7 @@ func show_multiplayer_pause() -> bool:
 	return true
 
 func show_multiplayer_results(results: Dictionary = {}) -> bool:
-	if not uses_native_ui() or _panel != null or _settings != null or mp_controller == null:
+	if not _panels_enabled() or _panel != null or _settings != null or mp_controller == null:
 		return false
 	var panel: NativePanel = mp_controller.open_results(results)
 	if panel == null:
@@ -311,6 +322,7 @@ func is_touch_controls_visible() -> bool:
 
 func close_panels() -> void:
 	_pressed_entity = null
+	_course_world_panel_active = false
 	if _settings != null:
 		_remove(_settings)
 		_settings = null
@@ -377,7 +389,7 @@ func _load_level(filename: String, editing: bool, directory: String = "") -> voi
 		GM.room_goto(A.rm_guardabot_play)
 
 func _physics_process(_delta: float) -> void:
-	hd_ui.sync_room(GM.room, uses_native_ui())
+	hd_ui.sync_room(GM.room, _room_overlays_enabled())
 	if (_panel != null or _settings != null) and GM.room != _opened_in_room:
 		var keep_mp: bool = _panel != null and _panel.get_script() != null and (
 			str(_panel.get_script().resource_path).begins_with("res://ui/hd/multiplayer/")
@@ -407,7 +419,7 @@ func _physics_process(_delta: float) -> void:
 	_update_touch()
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not uses_native_ui():
+	if not _panels_enabled():
 		return
 	if event.is_action_pressed("ui_cancel") and (_settings != null or _panel != null):
 		get_viewport().set_input_as_handled()

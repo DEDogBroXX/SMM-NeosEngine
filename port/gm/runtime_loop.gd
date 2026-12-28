@@ -1,12 +1,9 @@
 # gdlint:ignore=max-public-methods
 class_name RuntimeLoop
 extends RefCounted
-## Dispatches the fixed 60 Hz event pipeline and owns room and instance lifetime.
 
-# Keep the phase guards together so the room-transition order stays visible.
 # gdlint:disable=max-file-lines
 
-## Optional provider of logical activation windows, independent of rendering cameras.
 var activation_region_provider: Callable
 
 var other: GMObject = null
@@ -20,7 +17,7 @@ var room_setup: Dictionary = {}
 var instances: Array[GMObject] = []
 var paths: PathStore = PathStore.new()
 var _pools: Array = []
-var _n_active: PackedInt32Array = PackedInt32Array()
+var _n_active: Array[int] = []
 var _dead: Array[GMObject] = []
 var _movers: Array[GMObject] = []
 var _inactive_nogrid: Dictionary = {}
@@ -81,11 +78,13 @@ func initialize(
 	for i: int in compatibility.classes.size():
 		_pools[i] = []
 	_n_active.resize(compatibility.classes.size())
+	_n_active.fill(0)
 	_tmp_cnt.resize(compatibility.classes.size())
 	_shell_script = load("res://gm/gm_shell.gd") as GDScript
 	_inst_root = Node.new()
 	_inst_root.name = "GMInstances"
 	parent.add_child(_inst_root)
+	_collision.bind_active_counts(_n_active)
 
 
 func configure_objects(loader: Callable, configure_class: Callable) -> void:
@@ -272,7 +271,6 @@ func instance_change_inst(inst: GMObject, obj: int, perform_events: bool) -> voi
 	var declared: Dictionary = {}
 	for prop: Dictionary in inst.get_property_list():
 		declared[prop["name"]] = true
-	# Setters must not enqueue duplicate movers/depth buckets during restoration.
 	inst._sp_lock = true
 	for key: String in saved:
 		if key in ["_uid", "_sp_lock", "_cls", "_isa", "object_index"]:
@@ -371,7 +369,7 @@ func instance_destroy(target: Variant, execute_event: bool = true) -> void:
 func _destroy_one(inst: GMObject, execute_event: bool) -> void:
 	if not is_instance_valid(inst) or inst._destroyed or inst._dying:
 		return
-	inst._dying = true  # Destroy 事件里再销毁自己不会重入（runner 的 isBeingDestroyed）
+	inst._dying = true
 	if execute_event and inst._cls.has_destroy:
 		inst.call(&"_destroy")
 	if inst._cls.has_cleanup:
@@ -462,7 +460,6 @@ func instance_find(obj: int, n: int) -> GMObject:
 		if obj < 0 or obj >= _pools.size() or n >= _n_active[obj]:
 			return null
 		pool = _pools[obj]
-	# Pools already follow creation order. Stop at the requested active match.
 	for inst: GMObject in pool:
 		if inst._active and not inst._destroyed:
 			if n == 0:
@@ -625,7 +622,6 @@ func _in_region(inst: GMObject, left: float, top: float, w: float, h: float) -> 
 	return not (inst._br < left or inst._bl > left + w or inst._bbm < top or inst._bt > top + h)
 
 
-## Activate the union of the supplied windows. Without a provider, retain the original window.
 func activate_for_regions(left: float, top: float, width: float, height: float) -> void:
 	if not activation_region_provider.is_valid():
 		instance_activate_region(left, top, width, height, true)
@@ -738,7 +734,6 @@ func _phase_begin() -> int:
 	return c
 
 
-# tick
 
 
 func tick(automatic_presentation: bool = false) -> void:
@@ -755,7 +750,6 @@ func tick(automatic_presentation: bool = false) -> void:
 		_request_quit.call()
 
 
-## A queued room transition aborts the remaining phases (RC-01).
 # gdlint:disable=max-returns
 func step_once(automatic_presentation: bool = false) -> void:
 	tick_count += 1
@@ -800,8 +794,6 @@ func step_once(automatic_presentation: bool = false) -> void:
 		return
 	_particles.update_all()
 	_sweep()
-	# A play/edit transition or destroyed player can change the target during
-	# this tick; resolve it again before capturing any presentation commands.
 	if automatic_presentation and _presentation.interpolation_auto:
 		_presentation.update_interpolation_target()
 	draw_frame()
@@ -814,7 +806,6 @@ func _run_list(list: Array[GMObject], method: StringName) -> void:
 	for inst: GMObject in list:
 		if inst._cc > c or inst._destroyed or not inst._active:
 			continue
-		# instance_change may replace a later instance's event table within this phase.
 		if not inst.has_method(method):
 			continue
 		other = inst
@@ -1158,7 +1149,6 @@ func _switch_room(r: int) -> void:
 				if inst._cls.has_cleanup:
 					inst.call(&"_cleanup")
 				_mark_dead(inst)
-		# GMS room changes do not call Destroy; release looping audio handles owned by the old room.
 		GM.audio_stop_loops()
 		_sweep()
 	room = r
@@ -1193,7 +1183,6 @@ func _switch_room(r: int) -> void:
 			other = null
 
 
-## Clear instances and room state between test cases.
 func reset_for_test() -> void:
 	_presentation.clear_tracking()
 	for inst: GMObject in instances.duplicate():

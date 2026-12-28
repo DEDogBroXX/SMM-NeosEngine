@@ -178,11 +178,11 @@ func draw_layer(l: GMLayer) -> void:
 				_renderer.draw_solid_rect(Rect2(vx, vy, vw, vh), _compatibility.gm_color(b.blend, b.alpha))
 			continue
 		var s: GMSprite = _compatibility.sprites[b.sprite]
-		var tex: Texture2D = s.texture()
+		var f: int = _renderer.sprite_frame(s, b.index)
+		var tex: Texture2D = s.frame_texture(f)
 		if tex == null:
 			continue
-		var f: int = _renderer.sprite_frame(s, b.index)
-		var src: Rect2 = Rect2(f * s.width, 0.0, s.width, s.height)
+		var src: Rect2 = s.frame_src_rect(f)
 		var c: Color = _compatibility.gm_color(b.blend, b.alpha)
 		if b.stretch:
 			_renderer.draw_texture_region(
@@ -214,8 +214,6 @@ func draw_layer(l: GMLayer) -> void:
 				_renderer.draw_texture_region(tex.get_rid(), Rect2(x0 + tw * i, y0 + th * j, tw, th), src, c)
 
 
-# ======================================================================
-# ======================================================================
 
 func layer_get_all() -> Array:
 	var out: Array = []

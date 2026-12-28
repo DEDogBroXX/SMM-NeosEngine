@@ -1,11 +1,10 @@
 class_name GMSprite
 extends RefCounted
-## 一个 sprite 的元数据、贴图和碰撞遮罩。数据来自 tables/runtime.json 和 tables/masks.bin。
 
-## 运行时碰撞类型（与 GameMaker runner 的 colcheck 一致）
 const COL_AABB: int = 0
 const COL_PRECISE: int = 1
 const COL_ROTRECT: int = 2
+const MAX_PAGE_WIDTH: int = 2048
 
 var index: int = -1
 var name: String = ""
@@ -15,23 +14,22 @@ var width: int = 0
 var height: int = 0
 var xo: float = 0.0
 var yo: float = 0.0
-## 包围盒，四个值都是闭区间像素下标
 var bl: int = 0
 var bt: int = 0
 var br: int = 0
 var bb: int = 0
 var kind: int = 1
 var colcheck: int = COL_AABB
-## 每 tick 的帧推进量（已按 playbackSpeedType 折算到 60 tick）
 var tick_speed: float = 1.0
 
-## 遮罩：每个元素是一张按位压缩的遮罩；空数组表示“无遮罩 = 包围盒内全实心”
 var masks: Array[PackedByteArray] = []
 var mask_stride: int = 0
 var _tex: Texture2D = null
-## 原点到四角的最大距离，绘制时做视野裁剪用
 var cull_r: float = 0.0
 var _tex_tried: bool = false
+var _pages: Array[Texture2D] = []
+var _page_frames: int = 0
+var _pages_tried: bool = false
 
 
 func texture() -> Texture2D:
@@ -49,10 +47,69 @@ func texture() -> Texture2D:
 	return _tex
 
 
-## 动态 sprite（截图）用：直接给贴图，不从文件读
+func _ensure_pages() -> void:
+	if _pages_tried:
+		return
+	_pages_tried = true
+	if frames <= 1 or width <= 0 or height <= 0 or width > MAX_PAGE_WIDTH:
+		return
+	var src: Texture2D = texture()
+	var img: Image = null
+	if src != null and src.get_width() > MAX_PAGE_WIDTH and src.get_width() == width * frames:
+		img = src.get_image()
+	if img != null and not img.is_empty() and img.is_compressed() and img.decompress() != OK:
+		img = null
+	if (
+		img == null or img.is_empty()
+		or img.get_width() != width * frames or img.get_height() != height
+	):
+		return
+	var per_page: int = mini(int(floor(float(MAX_PAGE_WIDTH) / float(width))), frames)
+	if per_page < 1 or per_page >= frames:
+		return
+	var page_count: int = int(ceil(float(frames) / float(per_page)))
+	for page: int in range(page_count):
+		var first: int = page * per_page
+		var count: int = mini(per_page, frames - first)
+		var page_img: Image = Image.create(width * count, height, false, img.get_format())
+		page_img.blit_rect(img, Rect2i(first * width, 0, width * count, height), Vector2i.ZERO)
+		_pages.append(ImageTexture.create_from_image(page_img))
+	_page_frames = per_page
+
+
+func _wrap_frame(frame: int) -> int:
+	if frames <= 0:
+		return 0
+	var wrapped: int = frame % frames
+	return wrapped + frames if wrapped < 0 else wrapped
+
+
+func frame_texture(frame: int) -> Texture2D:
+	if not _pages_tried:
+		_ensure_pages()
+	if _pages.is_empty():
+		return texture()
+	var f: int = _wrap_frame(frame)
+	var page: int = mini(int(floor(float(f) / float(_page_frames))), _pages.size() - 1)
+	return _pages[page]
+
+
+func frame_src_rect(frame: int) -> Rect2:
+	if not _pages_tried:
+		_ensure_pages()
+	if _pages.is_empty():
+		return Rect2(frame * width, 0.0, width, height)
+	var f: int = _wrap_frame(frame)
+	var page: int = mini(int(floor(float(f) / float(_page_frames))), _pages.size() - 1)
+	return Rect2((f - page * _page_frames) * width, 0.0, width, height)
+
+
 func set_texture(t: Texture2D) -> void:
 	_tex = t
 	_tex_tried = true
+	_pages.clear()
+	_page_frames = 0
+	_pages_tried = true
 
 
 func update_cull_radius() -> void:
@@ -61,7 +118,6 @@ func update_cull_radius() -> void:
 	cull_r = sqrt(ex * ex + ey * ey) + 1.0
 
 
-## Pack each frame's inclusive bounds row by row, with the leftmost pixel in the high bit.
 static func build_precise_masks(
 	img: Image, frames: int, width: int, height: int, bl: int, bt: int, br: int, bb: int,
 	alpha_tolerance: int = 0,
@@ -94,8 +150,6 @@ static func build_precise_masks(
 	return result
 
 
-## 遮罩在 (u, v)（sprite 像素坐标）处是否实心。与 runner 的 ColMaskSet 相同：
-## use_floor 为真时向下取整，否则向零截断。
 func mask_set(img: int, u: float, v: float, use_floor: bool) -> bool:
 	if masks.is_empty():
 		return true
@@ -115,7 +169,6 @@ func mask_set(img: int, u: float, v: float, use_floor: bool) -> bool:
 	return (m[iv * mask_stride + (iu >> 3)] & (1 << (7 - (iu & 7)))) != 0
 
 
-## 把帧号折到遮罩数组范围内
 func wrap_mask_index(img: int) -> int:
 	var n: int = masks.size()
 	if n <= 1:
