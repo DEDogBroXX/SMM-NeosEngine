@@ -813,7 +813,11 @@
   "obj_chisporreteo_snd_res": -7,
   "obj_n64_snd_res": -7,
   "obj_bonus_snd_res": -7,
-  "obj_boss_snd_res": -7
+  "obj_boss_snd_res": -7,
+  "obj_torpedolauncher_res": 0,
+  "obj_torpedo_base": -5,
+  "obj_torpedo_glove": -4,
+  "obj_torpedo_ted": -3
  },
  "table_entries": {
   "obj_lighting": {

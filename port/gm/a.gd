@@ -1,8 +1,5 @@
-# 由 tools/gen_runtime.py 生成，不要手改。
-# 全部资源名常量。编号是 yyp 顺序，不是 GMS 运行时编号。
 class_name A
 
-# ---- objects (811) ----
 const obj_big_pplant: int = 0
 const obj_slopes: int = 1
 const obj_goomba_intro: int = 2
@@ -814,8 +811,11 @@ const obj_chisporreteo_snd_res: int = 807
 const obj_n64_snd_res: int = 808
 const obj_bonus_snd_res: int = 809
 const obj_boss_snd_res: int = 810
+const obj_torpedolauncher_res: int = 811
+const obj_torpedo_base: int = 812
+const obj_torpedo_glove: int = 813
+const obj_torpedo_ted: int = 814
 
-# ---- sprites (4646) ----
 const spr_SMB_mario_small_idle: int = 0
 const spr_SMB_mario_small_walk: int = 1
 const spr_SMB_mario_small_jump: int = 2
@@ -5462,8 +5462,22 @@ const spr_settings_vsync: int = 4642
 const spr_NSMBU_mario_small_slide: int = 4643
 const spr_NSMBU_ssp3_forest_night: int = 4644
 const spr_NSMBU_ninji_jump2: int = 4645
+const spr_torpedolauncher_res: int = 4646
+const spr_torpedoglove: int = 4647
+const spr_SMB_torpedoglove: int = 4648
+const spr_SMB_torpedoglove_n: int = 4649
+const spr_SMB3_torpedoglove: int = 4650
+const spr_SMB3_torpedoglove_n: int = 4651
+const spr_NSMBU_torpedoglove: int = 4652
+const spr_torpedo: int = 4653
+const spr_SMB_torpedo: int = 4654
+const spr_SMB_torpedo_n: int = 4655
+const spr_SMB3_torpedo: int = 4656
+const spr_SMB3_torpedo_n: int = 4657
+const spr_NSMBU_torpedo: int = 4658
+const spr_button_change_torpedo: int = 4659
+const spr_tedbubbles: int = 4660
 
-# ---- sounds (707) ----
 const snd_NSMBU_pink_coin5: int = 0
 const snd_music_beach_night: int = 1
 const snd_SMB_superball_dead: int = 2
@@ -6172,7 +6186,6 @@ const snd_SMB_count: int = 704
 const snd_SMB_clear_castle_link: int = 705
 const snd_SMB_pink_coin5: int = 706
 
-# ---- rooms (10) ----
 const rm_logo: int = 0
 const rm_intro: int = 1
 const rm_title: int = 2
@@ -6184,14 +6197,12 @@ const rm_guardabot: int = 7
 const rm_guardabot_play: int = 8
 const rm_editor: int = 9
 
-# ---- paths (5) ----
 const path_rail: int = 0
 const pth_angrysun_swoop_l: int = 1
 const pth_angrysun_swoop_r: int = 2
 const pth_leafpath: int = 3
 const pth_bubbles: int = 4
 
-# ---- shaders (3) ----
 const Shader3: int = 0
 const sha_blendreplace: int = 1
 const shd_shockwave: int = 2

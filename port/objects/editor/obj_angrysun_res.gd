@@ -15,6 +15,7 @@ var img_buzzy: float = 0.0
 var img_muncher: float = 0.0
 var img_chomp: float = 0.0
 var img_bullet: float = 0.0
+var img_torpedo: float = 0.0
 var img_cannon: float = 0.0
 var img_angrysun: float = 0.0
 var img_buzzy_shell: float = 0.0
@@ -22,7 +23,6 @@ var img_cloud_block = null
 var img_donut = null
 
 
-# from objects/obj_angrysun_res/Create_0.gml
 func _create() -> void:
 	super._create()
 	super._create()
@@ -43,12 +43,12 @@ func _create() -> void:
 	img_muncher = 100.0
 	img_chomp = 141.0
 	img_bullet = 5.0
+	img_torpedo = 240.0
 	img_cannon = 155.0
 	img_angrysun = 131.0
 	img_buzzy_shell = 87.0
 
 
-# from objects/obj_angrysun_res/Step_2.gml
 func _step_end() -> void:
 	match float(G.apariencia):
 		0.0:
@@ -73,7 +73,6 @@ func _step_end() -> void:
 				sprite_index = A.spr_NSMBU_angrysun_idle
 
 
-# from objects/obj_angrysun_res/Other_10.gml
 func _user_0() -> void:
 	var _with_target2 = GM.instance_create((x + 8.0), (y + 9.0), A.obj_ventana)
 	var _other1: GMObject = GM.other
@@ -93,7 +92,6 @@ func _user_0() -> void:
 	GM.other = _other1
 
 
-# from objects/obj_angrysun_res/Other_11.gml
 func _user_1() -> void:
 	var _with_target4 = GM.instance_create((x - 8.0), (y - 8.0), A.obj_smoke)
 	var _other3: GMObject = GM.other
@@ -131,9 +129,7 @@ func _user_1() -> void:
 	_user_4()
 
 
-# from objects/obj_angrysun_res/Other_13.gml
 func _user_3() -> void:
-	# /@description Create lava or delete it
 	if G.bg_level == "mountain" and G.modo_noche == 1.0:
 		if GM.instance_exists(A.obj_lava_water):
 			var _with_target21 = A.obj_lava_water
@@ -166,7 +162,6 @@ func _user_3() -> void:
 			GM.other = _other24
 
 
-# from objects/obj_angrysun_res/Other_14.gml
 func _user_4() -> void:
 	if G.bg_level == "snow" and G.modo_noche == 1.0:
 		img_ground = 85.0
@@ -264,6 +259,7 @@ func _user_4() -> void:
 		img_muncher = 101.0
 		img_chomp = 142.0
 		img_bullet = 6.0
+		img_torpedo = 244.0
 		img_cannon = 156.0
 		img_buzzy_shell = 88.0
 	if G.bg_level == "ghost" or G.bg_level == "underground" or (G.modo_noche == 1.0 and G.bg_level != "snow" and G.bg_level != "castle"):
@@ -307,6 +303,8 @@ func _user_4() -> void:
 			inst.obj_draw = self.img_1up
 		elif inst.obj == A.obj_bullebill_base_res:
 			inst.obj_draw = self.img_bullet
+		elif inst.obj == A.obj_torpedolauncher_res:
+			inst.obj_draw = self.img_torpedo
 		elif inst.obj == A.obj_cannon_res:
 			inst.obj_draw = self.img_cannon
 		elif inst.obj == A.obj_angrysun_res:

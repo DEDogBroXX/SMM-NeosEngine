@@ -224,6 +224,8 @@
     "common.back": "Back",
     "common.cancel": "Cancel",
     "common.done": "Done",
+    "common.ok": "OK",
+    "common.on": "ON",
     "course_world.backend_pending": "Online server not connected yet. Connect a Course World provider to enable live data.",
     "course_world.clear_check_done": "Clear Check: Passed",
     "course_world.clear_check_needed": "Clear Check Required Before Upload",
@@ -465,6 +467,8 @@
     "pause.title": "Paused",
     "settings.character": "Character",
     "settings.fullscreen": "Fullscreen",
+    "settings.hd_default": "Default",
+    "settings.hd_detailed": "Detailed",
     "settings.key_down": "Down",
     "settings.key_jump": "Jump",
     "settings.key_left": "Left",
@@ -480,6 +484,7 @@
     "title.menu_button": "Menu",
     "title.offline_badge": "Offline",
     "title.offline_notice": "Offline mode: only local Coursebot levels are available.",
-    "title.play": "Play"
+    "title.play": "Play",
+    "touch.create": "Create"
   }
 }

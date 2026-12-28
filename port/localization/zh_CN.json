@@ -224,6 +224,8 @@
     "common.back": "返回",
     "common.cancel": "取消",
     "common.done": "完成",
+    "common.ok": "确定",
+    "common.on": "开",
     "course_world.backend_pending": "暂未连接在线服务器，接入全球关卡后端后即可实时拉取与联机。",
     "course_world.clear_check_done": "通关验证：已通过",
     "course_world.clear_check_needed": "上传前需要先通关验证一次",
@@ -465,6 +467,8 @@
     "pause.title": "已暂停",
     "settings.character": "角色",
     "settings.fullscreen": "全屏",
+    "settings.hd_default": "默认",
+    "settings.hd_detailed": "精细",
     "settings.key_down": "下",
     "settings.key_jump": "跳跃",
     "settings.key_left": "左",
@@ -480,6 +484,7 @@
     "title.menu_button": "菜单",
     "title.offline_badge": "离线",
     "title.offline_notice": "离线模式：仅可使用本地关卡机器人中的关卡。",
-    "title.play": "游玩"
+    "title.play": "游玩",
+    "touch.create": "创作"
   }
 }

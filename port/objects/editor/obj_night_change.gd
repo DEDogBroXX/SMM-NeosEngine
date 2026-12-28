@@ -20,14 +20,13 @@ var img_bullet: float = 0.0
 var img_cannon: float = 0.0
 var img_angrysun: float = 0.0
 var img_bulletbill: float = 0.0
+var img_torpedo: float = 0.0
 var img_buzzy_shell: float = 0.0
 var img_cloud_block = null
 var img_donut = null
 
 
-# from objects/obj_night_change/Create_0.gml
 func _create() -> void:
-	# /@description Initialize the variables
 	image_speed = 0.0
 	image_index = G.modo_noche
 	effect_hover = 0.0
@@ -50,21 +49,18 @@ func _create() -> void:
 	img_cannon = 155.0
 	img_angrysun = 131.0
 	img_bulletbill = 5.0
+	img_torpedo = 240.0
 	img_buzzy_shell = 87.0
 
 
-# from objects/obj_night_change/Other_10.gml
 func _user_0() -> void:
-	# /@description Sets the night mode state
 	if G.modo_noche == 0.0:
 		G.modo_noche = 1.0
 	else:
 		G.modo_noche = 0.0
 
 
-# from objects/obj_night_change/Other_11.gml
 func _user_1() -> void:
-	# /@description Sets the backgrounds
 	Scr.__background_set(self, Scr.e__BG.Visible, 1.0, 0.0)
 	Scr.__background_set(self, Scr.e__BG.Visible, 2.0, 0.0)
 	Scr.__background_set(self, Scr.e__BG.Visible, 3.0, 0.0)
@@ -100,9 +96,7 @@ func _user_1() -> void:
 	GM.other = _o1
 
 
-# from objects/obj_night_change/Other_12.gml
 func _user_2() -> void:
-	# /@description Sets the sprites for the editor items
 	match G.bg_level:
 		"snow":
 			if G.modo_noche == 1.0:
@@ -206,6 +200,7 @@ func _user_2() -> void:
 		img_bullet = 6.0
 		img_cannon = 156.0
 		img_bulletbill = 6.0
+		img_torpedo = 244.0
 	if G.bg_level == "ghost" or G.bg_level == "underground" or (G.modo_noche == 1.0 and G.bg_level != "snow" and G.bg_level != "castle"):
 		img_cloud_block = 174.0
 		img_donut = 178.0
@@ -247,15 +242,15 @@ func _user_2() -> void:
 				inst.obj_draw = self.img_1up
 			A.obj_bullebill_base_res:
 				inst.obj_draw = self.img_bulletbill
+			A.obj_torpedolauncher_res:
+				inst.obj_draw = self.img_torpedo
 			A.obj_cannon_res:
 				inst.obj_draw = self.img_cannon
 			A.obj_angrysun_res:
 				inst.obj_draw = self.img_angrysun
 
 
-# from objects/obj_night_change/Other_13.gml
 func _user_3() -> void:
-	# /@description Create lava or delete it
 	if G.bg_level == "mountain" and G.modo_noche == 1.0:
 		if GM.instance_exists(A.obj_lava_water):
 			for inst in GM.with_list(A.obj_lava_water):
@@ -276,9 +271,7 @@ func _user_3() -> void:
 				inst.instance_destroy()
 
 
-# from objects/obj_night_change/Draw_0.gml
 func _gm_draw() -> void:
-	# /@description Draw the sprites
 	draw_self()
 	if effect_hover == 1.0:
 		anim += 0.3
@@ -288,9 +281,7 @@ func _gm_draw() -> void:
 		GM.draw_sprite_ext(A.spr_nm_buttons_hover, anim, (x + 21.0), (y + 21.0), 1.0, 1.0, 180.0, GM.c_white, 1.0)
 
 
-# from objects/obj_night_change/Mouse_7.gml
 func _mouse_7() -> void:
-	# /@description Initialize events
 	if GM.instance_find(A.obj_levelmanager, 0).editor == 1.0:
 		GM.audio_stop_sound(A.snd_change_night_day)
 		GM.audio_play_sound(A.snd_change_night_day, 0.0, false)
@@ -298,16 +289,12 @@ func _mouse_7() -> void:
 		_user_1()
 
 
-# from objects/obj_night_change/Mouse_10.gml
 func _mouse_10() -> void:
-	# /@description Enable the hover effect
 	if effect_hover == 0.0:
 		GM.audio_stop_sound(A.snd_panel_right_move)
 		GM.audio_play_sound(A.snd_panel_right_move, 0.0, false)
 	effect_hover = 1.0
 
 
-# from objects/obj_night_change/Mouse_11.gml
 func _mouse_11() -> void:
-	# /@description Disable the hover effect
 	effect_hover = 0.0

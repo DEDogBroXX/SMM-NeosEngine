@@ -321,7 +321,7 @@ func _test_batch_round_trip() -> void:
 		var runtime_class: GMClass = GM.runtime.class_of(definition.runtime_object_id)
 		_check(runtime_class.presentation_mode == definition.presentation_mode, "%s presentation." % definition.id)
 		_check(runtime_class.casts_sprite_shadow == definition.casts_shadow, "%s shadow policy." % definition.id)
-		var position: Vector2 = Vector2(64 + (index % 15) * 128, 48 + floori(index / 15.0) * 80)
+		var position: Vector2 = Vector2(160 + (index % 15) * 128, 48 + floori(index / 15.0) * 80)
 		var editor: GMObject = GM.instance_create(position.x, position.y, object_id)
 		editor.set_meta(EntityDef.EDITOR_PROPS, {"migration_extension": String(definition.id)})
 		_edit_batch_properties(editor, definition)
@@ -355,7 +355,7 @@ func _batch_definitions() -> Array[LegacyEntityDef]:
 	var definitions: Array[LegacyEntityDef] = []
 	var counts: Dictionary[EntityDef.Category, int] = {
 		EntityDef.Category.ENEMIES: 21, EntityDef.Category.BLOCKS: 8,
-		EntityDef.Category.ITEMS: 15, EntityDef.Category.GIMMICKS: 16,
+		EntityDef.Category.ITEMS: 15, EntityDef.Category.GIMMICKS: 17,
 	}
 	for category: EntityDef.Category in counts:
 		var before: int = definitions.size()
@@ -400,7 +400,6 @@ func _edit_batch_field(field: Control, property: EntityPropDef, prior: Variant) 
 
 func _play_batch(definitions: Array[LegacyEntityDef], expected: Dictionary[StringName, Dictionary]) -> void:
 	var toggle: GMObject = GM.instance_find(A.obj_creator_jugar_editar, 0)
-	# Use the conversion event directly to inspect spawned state before the first actor tick.
 	GM.instance_activate_object(A.obj_parent_save)
 	toggle.event_user(3)
 	for definition: LegacyEntityDef in definitions:

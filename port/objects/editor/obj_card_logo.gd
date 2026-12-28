@@ -21,13 +21,13 @@ var img_buzzy_shell: float = 0.0
 var img_muncher: float = 0.0
 var img_chomp: float = 0.0
 var img_bulletbill: float = 0.0
+var img_torpedo: float = 0.0
 var img_cannon: float = 0.0
 var img_pokey: float = 0.0
 var img_pendiente1 = null
 var img_cloud_block = null
 
 
-# from objects/obj_card_logo/Create_0.gml
 func _create() -> void:
 	image_speed = 0.0
 	apariencia = 0.0
@@ -51,22 +51,20 @@ func _create() -> void:
 	img_muncher = 100.0
 	img_chomp = 141.0
 	img_bulletbill = 5.0
+	img_torpedo = 240.0
 	img_cannon = 155.0
 	img_pokey = 152.0
 
 
-# from objects/obj_card_logo/Step_0.gml
 func _step() -> void:
 	GM.instance_activate_object(A.obj_player_trail)
 
 
-# from objects/obj_card_logo/Other_10.gml
 func _user_0() -> void:
 	G.apariencia = apariencia
 	_user_1()
 
 
-# from objects/obj_card_logo/Other_11.gml
 func _user_1() -> void:
 	match G.bg_level:
 		"snow":
@@ -177,6 +175,7 @@ func _user_1() -> void:
 		img_muncher = 101.0
 		img_chomp = 142.0
 		img_bulletbill = 6.0
+		img_torpedo = 244.0
 		img_cannon = 156.0
 	if G.bg_level == "ghost" or G.bg_level == "underground" or (G.modo_noche == 1.0 and G.bg_level != "snow" and G.bg_level != "castle"):
 		img_cloud_block = 174.0
@@ -216,6 +215,8 @@ func _user_1() -> void:
 					inst.obj_draw_sonidos = self.img_1up
 				A.obj_bullebill_base_res:
 					inst.obj_draw_sonidos = self.img_bulletbill
+				A.obj_torpedolauncher_res:
+					inst.obj_draw_sonidos = self.img_torpedo
 				A.obj_cannon_res:
 					inst.obj_draw_sonidos = self.img_cannon
 				A.obj_pokey_res:
@@ -252,13 +253,14 @@ func _user_1() -> void:
 					inst.obj_draw = self.img_1up
 				A.obj_bullebill_base_res:
 					inst.obj_draw = self.img_bulletbill
+				A.obj_torpedolauncher_res:
+					inst.obj_draw = self.img_torpedo
 				A.obj_cannon_res:
 					inst.obj_draw = self.img_cannon
 				A.obj_pokey_res:
 					inst.obj_draw = self.img_pokey
 
 
-# from objects/obj_card_logo/Draw_0.gml
 func _gm_draw() -> void:
 	GM.draw_sprite(A.spr_cartels_bg, active, (GM.camera_get_view_x(GM.view_get_camera(0)) + x_pos), (GM.camera_get_view_y(GM.view_get_camera(0)) + y_pos))
 	GM.draw_sprite_ext(sprite_index, image_index, (GM.camera_get_view_x(GM.view_get_camera(0)) + x_pos), (GM.camera_get_view_y(GM.view_get_camera(0)) + y_pos), 1.0, 1.0, 0.0, GM.c_white, image_alpha)
@@ -267,7 +269,6 @@ func _gm_draw() -> void:
 		Scr.scr_anim_hover(self, (GM.camera_get_view_x(GM.view_get_camera(0))) + x_pos, (GM.camera_get_view_y(GM.view_get_camera(0))) + y_pos, anim, 0.0)
 
 
-# from objects/obj_card_logo/Mouse_4.gml
 func _mouse_4() -> void:
 	if GM.instance_find(A.obj_levelmanager, 0).editor == 1.0 and GM.instance_exists(A.obj_card_logo):
 		Scr.__background_set(self, Scr.e__BG.Visible, 1.0, 0.0)
@@ -316,7 +317,6 @@ func _mouse_4() -> void:
 			inst.alarm[3] = 1.0
 
 
-# from objects/obj_card_logo/Mouse_10.gml
 func _mouse_10() -> void:
 	if active == 0.0:
 		GM.audio_stop_sound(A.snd_panel_right_move)
@@ -324,6 +324,5 @@ func _mouse_10() -> void:
 	active = 1.0
 
 
-# from objects/obj_card_logo/Mouse_11.gml
 func _mouse_11() -> void:
 	active = 0.0

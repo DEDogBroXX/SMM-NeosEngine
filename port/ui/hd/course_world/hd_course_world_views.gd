@@ -1,6 +1,5 @@
 class_name HdCourseWorldViews
 extends Control
-## SMM2-faithful sub-views for Course World: Courses, Leaderboards, Network Play and Endless Challenge.
 
 signal back_requested
 signal play_local_course(filename: String)
@@ -93,7 +92,6 @@ var _header_icon: TextureRect
 var _header_title: Label
 var _back_btn: HdSvgButton
 
-# Courses view
 var _courses_view: Control
 var _courses_tab_btns: Dictionary[String, Button] = {}
 var _courses_active_tab: String = "popular"
@@ -131,7 +129,6 @@ var _course_action_busy: bool = false
 var _room_directory: CourseWorldRoomDirectory = CourseWorldRoomDirectory.new()
 var _mp_action_busy: bool = false
 
-# Leaderboards view
 var _leaderboards_view: Control
 var _lb_tab_btns: Dictionary[String, Button] = {}
 var _lb_active_tab: String = "maker_points"
@@ -140,7 +137,6 @@ var _lb_scroll: ScrollContainer
 var _lb_list_box: VBoxContainer
 var _lb_empty_label: Label
 
-# Multiplayer view
 var _multiplayer_view: Control
 var _mp_goal_decor: TextureRect
 var _mp_global_title: Label
@@ -164,7 +160,6 @@ var _room_code_input: LineEdit
 var _join_room_btn: Button
 var _mp_status_label: Label
 
-# Endless view
 var _endless_view: Control
 var _endless_tabs: Dictionary[String, Button] = {}
 var _endless_active_diff: String = "easy"
@@ -297,7 +292,7 @@ func refresh_localization() -> void:
 	_course_diff_filter.set_item_text(2, Locale.tr_key(&"course_world.endless_normal"))
 	_course_diff_filter.set_item_text(3, Locale.tr_key(&"course_world.endless_expert"))
 	_course_diff_filter.set_item_text(4, Locale.tr_key(&"course_world.endless_super_expert"))
-	_course_filter_ok_btn.text = "OK"
+	_course_filter_ok_btn.text = Locale.tr_key(&"common.ok")
 	_course_filter_ok_btn.add_theme_font_override("font", font)
 	_course_empty_label.add_theme_font_override("font", font)
 
@@ -1113,7 +1108,6 @@ func _reload_courses() -> void:
 		hbox.add_theme_constant_override("separation", int(round(14.0 * s)))
 		card.add_child(hbox)
 
-		# Left column: Style banner stacked above 16:9 stylized preview frame
 		var thumb_col: VBoxContainer = VBoxContainer.new()
 		thumb_col.custom_minimum_size = Vector2(146.0 * s, 0.0)
 		thumb_col.add_theme_constant_override("separation", int(round(4.0 * s)))
@@ -1160,7 +1154,6 @@ func _reload_courses() -> void:
 			clear_stk.size = Vector2(22.0 * s, 26.0 * s)
 			preview.add_child(clear_stk)
 
-		# Center column: Title, Author row with Mii avatar, SVG stats row
 		var text_col: VBoxContainer = VBoxContainer.new()
 		text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		text_col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1200,7 +1193,6 @@ func _reload_courses() -> void:
 		_append_inline_stat(stats_row, ICON_CLEAR_FLAG_TEX, "%.1f%%" % course.clear_rate, font, s)
 		_append_inline_stat(stats_row, ICON_TAG_TEX, course.difficulty.capitalize(), font, s)
 
-		# Right column: Play + Download + Course ID/Details
 		var action_col: VBoxContainer = VBoxContainer.new()
 		action_col.alignment = BoxContainer.ALIGNMENT_CENTER
 		action_col.add_theme_constant_override("separation", int(round(5.0 * s)))
@@ -1867,7 +1859,6 @@ class _EndlessRouteCanvas extends Control:
 		])
 		draw_polyline(pts, line_col, stroke, true)
 
-		# Starting castle icon (SMM2 castle SVG)
 		var castle_sz: float = size.y * 0.34
 		draw_texture_rect(
 			ICON_COURSES,
@@ -1876,7 +1867,6 @@ class _EndlessRouteCanvas extends Control:
 			Color(1.0, 0.96, 0.86, 0.92)
 		)
 
-		# Goal flag icon at end of route
 		var flag_h: float = size.y * 0.32
 		var flag_w: float = flag_h * 0.57
 		draw_texture_rect(
@@ -1885,7 +1875,6 @@ class _EndlessRouteCanvas extends Control:
 			false
 		)
 
-		# Route course dots
 		var dot_r: float = maxf(6.0, size.y * 0.042)
 		for px_ratio: float in [0.32, 0.48, 0.64, 0.76]:
 			draw_circle(Vector2(size.x * px_ratio, y1), dot_r, Color("#62d4ff"))

@@ -1,6 +1,5 @@
 class_name HdMpResults
 extends NativePanel
-## Full-viewport post-match results screen: winner banner, rankings, Return to Room, Rematch, Leave.
 
 signal return_room_requested
 signal rematch_requested
@@ -43,7 +42,7 @@ func set_results(results: Dictionary, is_authority: bool) -> void:
 		_winner_lbl.text = Locale.tr_key(&"mp.results.coop_clear_banner")
 	elif winner_slot >= 0:
 		var w_info: Dictionary = slots_meta.get(str(winner_slot), {})
-		var w_name: String = "P%d %s" % [winner_slot + 1, str(w_info.get("player_name", "Player"))]
+		var w_name: String = "P%d %s" % [winner_slot + 1, str(w_info.get("player_name", Locale.tr_key(&"mp.results.player")))]
 		_winner_lbl.text = Locale.tr_key(&"mp.results.winner_banner") % w_name
 	else:
 		_winner_lbl.text = Locale.tr_key(&"mp.results.draw_banner")
@@ -80,7 +79,7 @@ func set_results(results: Dictionary, is_authority: bool) -> void:
 
 		var name_lbl: Label = Label.new()
 		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		name_lbl.text = "P%d · %s" % [slot_idx + 1, str(row_data.get("player_name", "Player"))]
+		name_lbl.text = "P%d · %s" % [slot_idx + 1, str(row_data.get("player_name", Locale.tr_key(&"mp.results.player")))]
 		HdMpStyle.apply_font(name_lbl, font, 16)
 		hbox.add_child(name_lbl)
 
@@ -223,7 +222,7 @@ func _build_ordered_rows(results: Dictionary) -> Array[Dictionary]:
 			var s_info: Dictionary = slots_meta.get(str(s_idx), {})
 			rows.append({
 				"slot": s_idx,
-				"player_name": s_info.get("player_name", "Player %d" % (s_idx + 1)),
+				"player_name": s_info.get("player_name", "%s %d" % [Locale.tr_key(&"mp.results.player"), s_idx + 1]),
 				"keys": int(s_info.get("keys", 0)),
 				"forfeited": bool(s_info.get("forfeited", false)),
 				"outcome": int(rec.get("outcome", -1)),
@@ -235,7 +234,7 @@ func _build_ordered_rows(results: Dictionary) -> Array[Dictionary]:
 		var s_info: Dictionary = slots_meta[key]
 		rows.append({
 			"slot": s_idx,
-			"player_name": s_info.get("player_name", "Player %d" % (s_idx + 1)),
+			"player_name": s_info.get("player_name", "%s %d" % [Locale.tr_key(&"mp.results.player"), s_idx + 1]),
 			"keys": int(s_info.get("keys", 0)),
 			"forfeited": bool(s_info.get("forfeited", false)),
 			"outcome": -1,

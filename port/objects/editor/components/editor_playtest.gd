@@ -1,6 +1,5 @@
 class_name EditorPlaytest
 extends RefCounted
-## Restores editor preview after the runtime instances finish playtest.
 
 
 const TRANSIENT_OBJECTS: Array[int] = [
@@ -38,12 +37,12 @@ const TRANSIENT_OBJECTS: Array[int] = [
 	A.obj_block_ice, A.obj_checkpoint, A.obj_nube,
 	A.obj_pinchos, A.obj_coin, A.obj_coin10,
 	A.obj_arrow, A.obj_goalcard_get, A.obj_cinta_parent,
+	A.obj_torpedo_glove, A.obj_torpedo_base,
 ]
 
 
 static func restore_preview(manager: EditorManager) -> void:
 	GM.instance_activate_all()
-	# The two flag actors also belong to the physics group and serve as editor markers.
 	var previous_other: GMObject = GM.other
 	GM.other = manager
 	for actor: GMObject in GM.with_list(A.obj_physicsparent):
@@ -57,7 +56,6 @@ static func restore_preview(manager: EditorManager) -> void:
 
 
 static func _destroy_group(manager: EditorManager, object_id: int) -> void:
-	# Destroy events can inspect the editor manager through the legacy event context.
 	var previous_other: GMObject = GM.other
 	GM.other = manager
 	for actor: GMObject in GM.with_list(object_id):

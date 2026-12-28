@@ -224,6 +224,8 @@
     "common.back": "Indietro",
     "common.cancel": "Annulla",
     "common.done": "Fatto",
+    "common.ok": "OK",
+    "common.on": "Sì",
     "course_world.backend_pending": "Server online non ancora collegato. Collega un provider per i dati live.",
     "course_world.clear_check_done": "Verifica: superata",
     "course_world.clear_check_needed": "Completa il livello prima di caricarlo",
@@ -465,6 +467,8 @@
     "pause.title": "In pausa",
     "settings.character": "Personaggio",
     "settings.fullscreen": "Schermo intero",
+    "settings.hd_default": "Predefinito",
+    "settings.hd_detailed": "Dettagliati",
     "settings.key_down": "Giù",
     "settings.key_jump": "Salto",
     "settings.key_left": "Sinistra",
@@ -480,6 +484,7 @@
     "title.menu_button": "Menu",
     "title.offline_badge": "Offline",
     "title.offline_notice": "Modalità offline: sono disponibili solo i livelli locali di Coursebot.",
-    "title.play": "Gioca"
+    "title.play": "Gioca",
+    "touch.create": "Crea"
   }
 }

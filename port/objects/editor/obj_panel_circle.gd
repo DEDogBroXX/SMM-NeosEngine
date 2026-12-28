@@ -15,7 +15,6 @@ var right: float = 0.0
 var ready_v: float = 0.0
 
 
-# from objects/obj_panel_circle/Create_0.gml
 func _create() -> void:
 	match G.apariencia:
 		Scr.SMB:
@@ -42,14 +41,12 @@ func _create() -> void:
 	image_index = GM.instance_find(A.obj_panel_expand, 0).header
 
 
-# from objects/obj_panel_circle/Destroy_0.gml
 func _destroy() -> void:
 	if GM.instance_exists(A.obj_card_circle):
 		for inst in GM.with_list(A.obj_card_circle):
 			inst.instance_destroy()
 
 
-# from objects/obj_panel_circle/Step_2.gml
 func _step_end() -> void:
 	if can_anim == 1.0:
 		if NativeUI.has_hd_room_overlay(A.rm_editor):
@@ -75,7 +72,6 @@ func _step_end() -> void:
 			scale_down += 0.05
 
 
-# from objects/obj_panel_circle/Other_10.gml
 func _user_0() -> void:
 	type = 0.0
 	sprite_index = A.spr_panel_circle
@@ -150,7 +146,6 @@ func _user_0() -> void:
 		inst.value = 7.0
 
 
-# from objects/obj_panel_circle/Other_11.gml
 func _user_1() -> void:
 	type = 0.0
 	sprite_index = A.spr_panel_circle
@@ -211,7 +206,6 @@ func _user_1() -> void:
 		inst.value = 7.0
 
 
-# from objects/obj_panel_circle/Other_12.gml
 func _user_2() -> void:
 	type = 1.0
 	sprite_index = A.spr_panel_circle
@@ -296,7 +290,6 @@ func _user_2() -> void:
 		inst.value = 9.0
 
 
-# from objects/obj_panel_circle/Other_13.gml
 func _user_3() -> void:
 	type = 2.0
 	sprite_index = A.spr_panel_circle_7
@@ -317,7 +310,10 @@ func _user_3() -> void:
 		inst.mask_index = A.spr_circle_mask7_1
 		inst.value = 0.0
 		self.image_selected = inst.image_index
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		if G.koopa == 0.0:
 			inst.obj = A.obj_koopa_res
 			inst.image_index = 94.0
@@ -366,7 +362,6 @@ func _user_3() -> void:
 		inst.value = 6.0
 
 
-# from objects/obj_panel_circle/Other_14.gml
 func _user_4() -> void:
 	type = 2.0
 	sprite_index = A.spr_panel_circle
@@ -438,7 +433,6 @@ func _user_4() -> void:
 		inst.value = 7.0
 
 
-# from objects/obj_panel_circle/Other_15.gml
 func _user_5() -> void:
 	type = 2.0
 	sprite_index = A.spr_panel_circle
@@ -500,7 +494,6 @@ func _user_5() -> void:
 		inst.value = 7.0
 
 
-# from objects/obj_panel_circle/Other_16.gml
 func _user_6() -> void:
 	type = 2.0
 	sprite_index = A.spr_panel_circle_7
@@ -518,7 +511,10 @@ func _user_6() -> void:
 		self.image_selected = 32.0
 		if GM.instance_number(A.obj_bowser_res) > 3:
 			inst.disabled = 1.0
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		inst.obj = A.obj_bowserjr_res
 		inst.image_index = 33.0
 		inst.mask_index = A.spr_circle_mask7_2
@@ -559,7 +555,6 @@ func _user_6() -> void:
 		inst.value = 6.0
 
 
-# from objects/obj_panel_circle/Other_17.gml
 func _user_7() -> void:
 	type = 2.0
 	sprite_index = A.spr_panel_circle_7
@@ -575,7 +570,10 @@ func _user_7() -> void:
 		inst.mask_index = A.spr_circle_mask7_1
 		inst.value = 0.0
 		self.image_selected = 220.0
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		inst.obj = A.obj_charginchuck_res
 		inst.image_index = 212.0
 		inst.mask_index = A.spr_circle_mask7_2
@@ -602,7 +600,6 @@ func _user_7() -> void:
 		inst.value = 6.0
 
 
-# from objects/obj_panel_circle/Other_18.gml
 func _user_8() -> void:
 	type = 2.0
 	sprite_index = A.spr_panel_circle_7
@@ -619,7 +616,10 @@ func _user_8() -> void:
 		inst.value = 0.0
 		inst.disabled = 1.0
 		self.image_selected = 188.0
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		inst.obj = A.obj_ground
 		inst.image_index = 189.0
 		inst.mask_index = A.spr_circle_mask7_2
@@ -657,7 +657,6 @@ func _user_8() -> void:
 		inst.disabled = 1.0
 
 
-# from objects/obj_panel_circle/Other_19.gml
 func _user_9() -> void:
 	type = 3.0
 	sprite_index = A.spr_panel_circle_7
@@ -676,7 +675,10 @@ func _user_9() -> void:
 		inst.mask_index = A.spr_circle_mask7_1
 		inst.value = 0.0
 		self.image_selected = 166.0
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		if G.bulletbill_base == 0.0:
 			inst.obj = A.obj_bullebill_base_res
 			inst.image_index = GM.instance_find(A.obj_panel_expand, 0).img_bullet
@@ -737,7 +739,6 @@ func _user_9() -> void:
 		inst.value = 6.0
 
 
-# from objects/obj_panel_circle/Other_20.gml
 func _user_10() -> void:
 	type = 3.0
 	sprite_index = A.spr_panel_circle
@@ -812,7 +813,6 @@ func _user_10() -> void:
 		inst.value = 7.0
 
 
-# from objects/obj_panel_circle/Other_21.gml
 func _user_11() -> void:
 	type = 3.0
 	image_index = 3.0
@@ -832,7 +832,10 @@ func _user_11() -> void:
 		inst.mask_index = A.spr_circle_mask7_1
 		inst.value = 0.0
 		self.image_selected = 111.0
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		if G.lava_lift == 0.0:
 			inst.obj = A.obj_lava_lift_res
 			inst.image_index = 168.0
@@ -869,7 +872,6 @@ func _user_11() -> void:
 		inst.value = 6.0
 
 
-# from objects/obj_panel_circle/Other_22.gml
 func _user_12() -> void:
 	type = 3.0
 	sprite_index = A.spr_panel_circle_7
@@ -885,7 +887,10 @@ func _user_12() -> void:
 		inst.mask_index = A.spr_circle_mask7_1
 		inst.value = 0.0
 		self.image_selected = 15.0
-	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle)):
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
 		if G.onoff == 0.0:
 			inst.obj = A.obj_onoffplatform_res
 			inst.image_index = 13.0
@@ -927,7 +932,6 @@ func _user_12() -> void:
 		inst.disabled = 1.0
 
 
-# from objects/obj_panel_circle/Other_23.gml
 func _user_13() -> void:
 	type = 3.0
 	sprite_index = A.spr_panel_circle_7
@@ -943,9 +947,16 @@ func _user_13() -> void:
 		inst.mask_index = A.spr_circle_mask7_1
 		inst.value = 0.0
 		self.image_selected = 218.0
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 218.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + 74.0), A.obj_card_circle
+	)):
+		inst.obj = A.obj_torpedolauncher_res
+		inst.image_index = GM.instance_find(A.obj_panel_expand, 0).img_torpedo
+		inst.mask_index = A.spr_circle_mask7_2
+		inst.value = 1.0
 
 
-# from objects/obj_panel_circle/Draw_0.gml
 func _gm_draw() -> void:
 	if NativeUI.has_hd_room_overlay(A.rm_editor):
 		return

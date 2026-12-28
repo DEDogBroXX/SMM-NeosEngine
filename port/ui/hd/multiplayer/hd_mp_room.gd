@@ -1,6 +1,5 @@
 class_name HdMpRoom
 extends NativePanel
-## Full-viewport multiplayer room setup: 4 player slots, transfer progress, level & rules picker.
 
 signal profile_changed(player_name: String, character_id: int, is_ready: bool)
 signal level_selected(directory: String, filename: String)
@@ -202,7 +201,6 @@ func _build_room_ui() -> void:
 	_cols.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_root_vbox.add_child(_cols)
 
-	# Left: 2x2 Player slots + local profile strip
 	_left_col = VBoxContainer.new()
 	_left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -226,7 +224,6 @@ func _build_room_ui() -> void:
 	_ready_btn.pressed.connect(_on_ready_toggled)
 	_local_bar.add_child(_ready_btn)
 
-	# Right: Authority course & rules picker
 	_right_panel = PanelContainer.new()
 	_right_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_cols.add_child(_right_panel)
@@ -371,7 +368,7 @@ func _update_slot_card(slot_index: int, data: Dictionary, locked: bool, session_
 		progress_lbl.text = ""
 		return
 
-	name_lbl.text = "P%d · %s" % [slot_index + 1, str(data.get("player_name", "Player"))]
+	name_lbl.text = "P%d · %s" % [slot_index + 1, str(data.get("player_name", Locale.tr_key(&"mp.results.player")))]
 	host_badge.visible = bool(data.get("is_host", false))
 	host_badge.text = Locale.tr_key(&"mp.room.host_badge")
 	char_lbl.text = HdMpStyle.character_name(int(data.get("character_id", slot_index)))

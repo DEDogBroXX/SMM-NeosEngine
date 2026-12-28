@@ -224,6 +224,8 @@
     "common.back": "Voltar",
     "common.cancel": "Cancelar",
     "common.done": "Concluir",
+    "common.ok": "OK",
+    "common.on": "Sim",
     "course_world.backend_pending": "Servidor online ainda nao conectado. Conecte um provedor para dados ao vivo.",
     "course_world.clear_check_done": "Verificação: concluída",
     "course_world.clear_check_needed": "Conclua a fase antes de enviar",
@@ -465,6 +467,8 @@
     "pause.title": "Em pausa",
     "settings.character": "Personagem",
     "settings.fullscreen": "Tela cheia",
+    "settings.hd_default": "Padrão",
+    "settings.hd_detailed": "Detalhados",
     "settings.key_down": "Baixo",
     "settings.key_jump": "Pular",
     "settings.key_left": "Esquerda",
@@ -480,6 +484,7 @@
     "title.menu_button": "Menu",
     "title.offline_badge": "Offline",
     "title.offline_notice": "Modo offline: apenas as fases locais do Coursebot estão disponíveis.",
-    "title.play": "Jogar"
+    "title.play": "Jogar",
+    "touch.create": "Criar"
   }
 }

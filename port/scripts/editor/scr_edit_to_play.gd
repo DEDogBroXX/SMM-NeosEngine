@@ -1,19 +1,16 @@
-# from scripts/scr_edit_to_play/scr_edit_to_play.gml
-# 第 3 批移植。整个脚本 1:1；match 的 subject 一律用 float() 包起来（实例变量里的数值可能是 int，GDScript 的 match 区分 int/float）。
 extends RefCounted
 
 
 
-# from scripts/scr_edit_to_play/scr_edit_to_play.gml
 static func scr_edit_to_play(me: GMObject):
-	var h  # 局部变量提升（GML 的 var 是函数作用域）
-	var posx_1  # 局部变量提升（GML 的 var 是函数作用域）
-	var posy_1  # 局部变量提升（GML 的 var 是函数作用域）
-	var py  # 局部变量提升（GML 的 var 是函数作用域）
-	var scalex  # 局部变量提升（GML 的 var 是函数作用域）
-	var scaley  # 局部变量提升（GML 的 var 是函数作用域）
-	var truckx  # 局部变量提升（GML 的 var 是函数作用域）
-	var trucky  # 局部变量提升（GML 的 var 是函数作用域）
+	var h
+	var posx_1
+	var posy_1
+	var py
+	var scalex
+	var scaley
+	var truckx
+	var trucky
 	var plant
 	if GM.instance_exists(A.obj_ground):
 		for inst in GM.with_list(A.obj_ground):
@@ -124,6 +121,7 @@ static func scr_edit_to_play(me: GMObject):
 		for inst in GM.with_list(A.obj_pokey_res):
 			inst.visible = false
 			inst.event_user(3)
+	EntityRegistry.spawn_editor_group(A.obj_torpedolauncher_res)
 	EntityRegistry.spawn_editor_group(A.obj_bullebill_base_res)
 	EntityRegistry.spawn_editor_group(A.obj_bullebill_base_red_res)
 	if GM.instance_exists(A.obj_parent_sounds):
@@ -401,10 +399,6 @@ static func scr_edit_to_play(me: GMObject):
 	EntityRegistry.spawn_editor_group(A.obj_torbellino_res)
 	if (G.bg_level == "mountain") and (G.modo_noche == 1.0) and (G.meteoritos == 1.0) and (not GM.instance_exists(A.obj_meteorites_maker)):
 		GM.instance_create(GM.instance_find(A.obj_persistent, 0).x + 5.0, GM.instance_find(A.obj_persistent, 0).y - 5.0, A.obj_meteorites_maker)
-	#
-	# 	if (global.bg_level == "underground") and (global.apariencia > 1) and (!instance_exists(obj_audio_control))
-	# 		instance_create(obj_persistent.x + 10, obj_persistent.y - 10, obj_audio_control)
-	# 	/*
 	if GM.instance_exists(A.obj_foo_res):
 		for inst in GM.with_list(A.obj_foo_res):
 			inst.visible = false

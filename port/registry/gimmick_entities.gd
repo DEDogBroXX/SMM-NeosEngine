@@ -43,6 +43,12 @@ static func definitions() -> Array[LegacyEntityDef]:
 		).bind(
 			[launcher_height(), launcher_contents()]
 		),
+		Def.new(
+			"torpedo_launcher", "Torpedo Launcher", A.obj_torpedolauncher_res, A.obj_torpedo_base,
+			DOMAIN, Vector2(0, 0)
+		).bind(
+			[Props.direction([1, 2, 3], 1, [&"direct_t"])]
+		),
 		Def.new("bumper", "Bumper", A.obj_bumper_res, A.obj_bumper, DOMAIN, Vector2(24, 24)).bind([]),
 		Def.new("checkpoint", "Checkpoint", A.obj_checkpoint_res, A.obj_checkpoint, DOMAIN, Vector2(0, 0)).bind(
 			[Props.rotation([&"rotacion"]), Props.direction([1, 2, 3, 4], 1, []), Props.contents()]

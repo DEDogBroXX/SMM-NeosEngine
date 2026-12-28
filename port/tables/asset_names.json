@@ -1,7 +1,7 @@
 {
  "counts": {
-  "objects": 811,
-  "sprites": 4646,
+  "objects": 815,
+  "sprites": 4661,
   "sounds": 707,
   "rooms": 10,
   "paths": 5,
@@ -821,7 +821,11 @@
   "obj_chisporreteo_snd_res",
   "obj_n64_snd_res",
   "obj_bonus_snd_res",
-  "obj_boss_snd_res"
+  "obj_boss_snd_res",
+  "obj_torpedolauncher_res",
+  "obj_torpedo_base",
+  "obj_torpedo_glove",
+  "obj_torpedo_ted"
  ],
  "sprites": [
   "spr_SMB_mario_small_idle",
@@ -5469,7 +5473,22 @@
   "spr_settings_vsync",
   "spr_NSMBU_mario_small_slide",
   "spr_NSMBU_ssp3_forest_night",
-  "spr_NSMBU_ninji_jump2"
+  "spr_NSMBU_ninji_jump2",
+  "spr_torpedolauncher_res",
+  "spr_torpedoglove",
+  "spr_SMB_torpedoglove",
+  "spr_SMB_torpedoglove_n",
+  "spr_SMB3_torpedoglove",
+  "spr_SMB3_torpedoglove_n",
+  "spr_NSMBU_torpedoglove",
+  "spr_torpedo",
+  "spr_SMB_torpedo",
+  "spr_SMB_torpedo_n",
+  "spr_SMB3_torpedo",
+  "spr_SMB3_torpedo_n",
+  "spr_NSMBU_torpedo",
+  "spr_button_change_torpedo",
+  "spr_tedbubbles"
  ],
  "sounds": [
   "snd_NSMBU_pink_coin5",

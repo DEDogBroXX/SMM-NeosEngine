@@ -1,6 +1,5 @@
 class_name WorldRenderer
 extends RefCounted
-## Records tick-driven world and GUI drawing commands.
 
 const APPLICATION_SURFACE: int = -100
 const VIEW_W: float = CameraState.VIEW_W
@@ -164,6 +163,10 @@ func dispose() -> void:
 func _set_app_surface_size(w: float, h: float) -> void:
 	application_width = maxf(1.0, floorf(w))
 	application_height = maxf(1.0, floorf(h))
+	if application_viewport != null:
+		var app_size: Vector2i = Vector2i(int(application_width), int(application_height))
+		if application_viewport.size != app_size:
+			application_viewport.size = app_size
 	_update_app_surface_quad()
 
 
@@ -172,10 +175,12 @@ func apply_output_layout(rect: Rect2) -> void:
 	var output_size: Vector2 = rect.size
 	var offset: Vector2 = rect.position
 	if application_viewport != null:
-		application_viewport.size = Vector2i(int(output_size.x), int(output_size.y))
+		var app_size: Vector2i = Vector2i(int(application_width), int(application_height))
+		if application_viewport.size != app_size:
+			application_viewport.size = app_size
 	if _ci_app.is_valid():
 		RenderingServer.canvas_item_set_transform(
-			_ci_app, Transform2D(0.0, output_size / Vector2(VIEW_W * OUTPUT_SCALE, VIEW_H * OUTPUT_SCALE), 0.0, offset)
+			_ci_app, Transform2D(0.0, output_size / Vector2(application_width, application_height), 0.0, offset)
 		)
 	if _ci_gui.is_valid():
 		RenderingServer.canvas_item_set_transform(
@@ -201,7 +206,7 @@ func _update_app_surface_quad() -> void:
 	if _app_surface_draw:
 		RenderingServer.canvas_item_add_texture_rect(
 			_ci_app,
-			Rect2(0.0, 0.0, VIEW_W * OUTPUT_SCALE, VIEW_H * OUTPUT_SCALE),
+			Rect2(0.0, 0.0, application_width, application_height),
 			application_viewport.get_texture().get_rid()
 		)
 

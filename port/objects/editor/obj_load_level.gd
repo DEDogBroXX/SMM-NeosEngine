@@ -1,6 +1,5 @@
 extends GMObject
 
-# Assigned by scr_toast in the caller instance, as in GML.
 var texto = null
 var ancho = null
 var xx = null
@@ -23,6 +22,7 @@ var img_buzzy_shell: float = 0.0
 var img_muncher: float = 0.0
 var img_chomp: float = 0.0
 var img_bulletbill: float = 0.0
+var img_torpedo: float = 0.0
 var img_cannon: float = 0.0
 var img_pokey: float = 0.0
 var s_music_editor = null
@@ -36,7 +36,6 @@ var s_puente = null
 var img_cloud_block = null
 
 
-# from objects/obj_load_level/Create_0.gml
 func _create() -> void:
 	G.powerup = Scr.cs_small
 	img_ground = 72.0
@@ -55,6 +54,7 @@ func _create() -> void:
 	img_muncher = 100.0
 	img_chomp = 141.0
 	img_bulletbill = 5.0
+	img_torpedo = 240.0
 	img_cannon = 155.0
 	img_pokey = 152.0
 	s_music_editor = A.snd_editor_overworld
@@ -63,13 +63,11 @@ func _create() -> void:
 	limit_door_3 = 0.0
 
 
-# from objects/obj_load_level/Other_4.gml
 func _room_start() -> void:
 	G.levelguardabot = G.last_level
 	_user_0()
 
 
-# from objects/obj_load_level/Other_10.gml
 func _user_0() -> void:
 	EditorLevelFiles.remember({})
 	var result: LevelCodecV1.Result = LevelFiles.read(GM._fix_path(G.directorio), G.levelguardabot, G.drez)
@@ -161,7 +159,6 @@ func _user_0() -> void:
 	instance_destroy()
 
 
-# from objects/obj_load_level/Other_11.gml
 func _user_1() -> void:
 	Scr.__background_set(self, Scr.e__BG.Visible, 1.0, 0.0)
 	Scr.__background_set(self, Scr.e__BG.Visible, 2.0, 0.0)
@@ -195,7 +192,6 @@ func _user_1() -> void:
 	Scr.scr_create_bg_anim(self)
 
 
-# from objects/obj_load_level/Other_12.gml
 func _user_2() -> void:
 	if G.bg_level == "snow" and G.modo_noche == 1.0:
 		img_ground = 85.0
@@ -302,6 +298,7 @@ func _user_2() -> void:
 		img_muncher = 101.0
 		img_chomp = 142.0
 		img_bulletbill = 6.0
+		img_torpedo = 244.0
 		img_cannon = 156.0
 	if G.bg_level == "ghost" or G.bg_level == "underground" or (G.modo_noche == 1.0 and G.bg_level != "snow" and G.bg_level != "castle"):
 		img_cloud_block = 174.0
@@ -343,6 +340,8 @@ func _user_2() -> void:
 				inst.obj_draw = self.img_1up
 			elif inst.obj == A.obj_bullebill_base_res:
 				inst.obj_draw = self.img_bulletbill
+			elif inst.obj == A.obj_torpedolauncher_res:
+				inst.obj_draw = self.img_torpedo
 			elif inst.obj == A.obj_cannon_res:
 				inst.obj_draw = self.img_cannon
 			elif inst.obj == A.obj_pokey_res:

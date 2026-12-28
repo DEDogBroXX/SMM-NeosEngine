@@ -1,6 +1,5 @@
 class_name HdEditorOverlay
 extends Control
-## HD vector SMM2 editor overlay (left/right/top bars, popouts and playtest clapperboard).
 
 const MAIN_MENU_SCENE: PackedScene = preload("res://ui/hd/screens/hd_main_menu.tscn")
 const CATEGORY_WHEEL_SCENE: PackedScene = preload("res://ui/hd/editor/hd_category_wheel.tscn")
@@ -160,26 +159,7 @@ func _process(delta: float) -> void:
 
 
 func play_grid_wipe() -> void:
-	# Tile-wipe transition on style/theme switch is temporarily disabled.
 	return
-	#if _tile_wipe == null or DisplayServer.get_name() == "headless":
-	#	return
-	#var canvas: Rect2 = HdUiFonts.canvas_rect(self)
-	#if canvas.size.x < 16.0 or canvas.size.y < 16.0:
-	#	return
-	#var viewport: Viewport = get_viewport()
-	#if viewport == null or viewport.get_texture() == null:
-	#	return
-	#var full_img: Image = viewport.get_texture().get_image()
-	#if full_img == null or full_img.is_empty():
-	#	return
-	#var crop: Rect2i = Rect2i(Vector2i(canvas.position), Vector2i(canvas.size)).intersection(
-	#	Rect2i(Vector2i.ZERO, full_img.get_size())
-	#)
-	#if crop.size.x < 16 or crop.size.y < 16:
-	#	return
-	#var cropped: Image = full_img.get_region(crop)
-	#_tile_wipe.start(ImageTexture.create_from_image(cropped), canvas)
 
 
 func _load_textures() -> void:
@@ -243,8 +223,6 @@ func _build_ui() -> void:
 	_popouts.name = "EditorPopouts"
 	_popouts.popout_closed.connect(func() -> void: _sync_from_backend(0.0))
 	_popouts.status_toast.connect(_show_toast)
-	# Tile-wipe transition on style/theme switch is temporarily disabled.
-	#_popouts.visual_transition_requested.connect(play_grid_wipe)
 	add_child(_popouts)
 
 	_category_wheel = CATEGORY_WHEEL_SCENE.instantiate() as HdCategoryWheel
@@ -290,7 +268,6 @@ func _build_top_bar() -> void:
 	_top_bar.add_theme_stylebox_override("panel", _top_bar_style)
 	add_child(_top_bar)
 
-	# Single top-left mode toggle slot: ObjectsModeButton (parts mode) vs SoundsModeButton (sounds mode)
 	_objects_btn = HdSvgButton.new()
 	_objects_btn.name = "ObjectsModeButton"
 	_objects_btn.texture_normal = OBJECTS_TEX
@@ -572,7 +549,6 @@ func _sync_from_backend(delta: float) -> void:
 	if _category_wheel != null:
 		_category_wheel.sync_from_backend(editing and wheel_open)
 	if lm == null:
-		# Keep toolbar state frozen while obj_mario_transform2 temporarily deactivates instances.
 		return
 
 	_top_bar_style.bg_color = TOP_BAR_SOUND_COLOR if sound_mode else TOP_BAR_NORMAL_COLOR
@@ -634,7 +610,7 @@ func _sync_from_backend(delta: float) -> void:
 	var has_clear: bool = G.condiciones == 1.0
 	_clear_badge.visible = has_clear
 	if has_clear:
-		_clear_badge.text = "ON"
+		_clear_badge.text = Locale.tr_key(&"common.on")
 
 	_music_btn.texture_normal = MUSIC_OFF_TEX if G.sounds_level == 1.0 else MUSIC_ON_TEX
 	_trail_btn.texture_normal = TRAIL_ON_TEX if G.player_trail == 1.0 else TRAIL_OFF_TEX
@@ -695,7 +671,6 @@ func _layout_all() -> void:
 	_erase_bg_overlay.size = canvas.size
 	_erase_bg_overlay.corner_px = 24.0 * s
 
-	# Top bar
 	var top_h: float = 78.0 * s
 	var top_y: float = canvas.position.y - top_h * ((1.0 - _bars_reveal) + _top_slide)
 	_top_bar.position = Vector2(canvas.position.x, top_y)
@@ -726,7 +701,6 @@ func _layout_all() -> void:
 	_top_handle.size = Vector2(69.0, 15.0) * s
 	_top_handle.visible = _bars_reveal > 0.02 and _top_collapsed
 
-	# Left bar
 	var left_w: float = 168.0 * s
 	var left_h: float = 438.0 * s
 	var left_x: float = canvas.position.x - left_w * ((1.0 - _bars_reveal) + _left_slide)
@@ -766,7 +740,6 @@ func _layout_all() -> void:
 	_left_handle.size = Vector2(15.0, 69.0) * s
 	_left_handle.visible = _bars_reveal > 0.02 and _left_collapsed
 
-	# Right bar (full height below TopBar, matching SMM2 reference)
 	var right_w: float = 88.0 * s
 	var right_h: float = canvas.size.y - top_h
 	var right_x: float = canvas.end.x - right_w + right_w * ((1.0 - _bars_reveal) + _right_slide)
@@ -793,14 +766,12 @@ func _layout_all() -> void:
 	_right_handle.size = Vector2(15.0, 69.0) * s
 	_right_handle.visible = _bars_reveal > 0.02 and _right_collapsed
 
-	# Clapperboard
 	var clap_size: Vector2 = Vector2(117.0, 93.0) * s
 	var clap_y: float = canvas.end.y - clap_size.y - 10.0 * s + (clap_size.y + 20.0 * s) * (1.0 - _clapper_reveal)
 	_clapperboard.position = Vector2(canvas.position.x + 18.0 * s, clap_y)
 	_clapperboard.size = clap_size
 	_clapperboard.visible = _clapper_reveal > 0.02
 
-	# Liquid mode HUD + Ear tabs + Toast
 	_liquid_close_btn.position = Vector2(canvas.end.x - 60.0 * s, canvas.position.y + 16.0 * s)
 	_liquid_close_btn.size = Vector2(44.0, 44.0) * s
 	_liquid_hint.add_theme_font_size_override("font_size", maxi(12, int(round(16.0 * s))))
@@ -1010,13 +981,11 @@ class _EraseBorderOverlay extends Control:
 		var inner_w: float = maxf(0.0, size.x - m * 2.0)
 		var inner_h: float = maxf(0.0, size.y - m * 2.0)
 
-		# Corners only (keep center playfield 100% transparent)
 		draw_texture_rect_region(border_texture, Rect2(0.0, 0.0, m, m), Rect2(0.0, 0.0, hw, hh))
 		draw_texture_rect_region(border_texture, Rect2(size.x - m, 0.0, m, m), Rect2(hw, 0.0, hw, hh))
 		draw_texture_rect_region(border_texture, Rect2(0.0, size.y - m, m, m), Rect2(0.0, hh, hw, hh))
 		draw_texture_rect_region(border_texture, Rect2(size.x - m, size.y - m, m, m), Rect2(hw, hh, hw, hh))
 
-		# Edge strips stretched between corners
 		if inner_w > 0.0:
 			draw_texture_rect_region(border_texture, Rect2(m, 0.0, inner_w, m), Rect2(hw - 1.0, 0.0, 2.0, hh))
 			draw_texture_rect_region(border_texture, Rect2(m, size.y - m, inner_w, m), Rect2(hw - 1.0, hh, 2.0, hh))

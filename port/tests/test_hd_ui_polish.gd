@@ -38,10 +38,10 @@ func _test_touch_controls() -> void:
 	for i: int in TouchPlayControls.LABELS.size():
 		var btn: Button = _find_button(touch, TouchPlayControls.LABELS[i])
 		_check(btn != null, "Touch button exists for %s" % TouchPlayControls.LABELS[i])
-	_check(touch.button_texture(4) != null and "run_grab.svg" in touch.button_texture(4).resource_path, "Run button uses sm4j SVG")
-	_check(touch.button_texture(5) != null and "jump.svg" in touch.button_texture(5).resource_path, "Jump button uses sm4j SVG")
-	_check(touch.button_texture(6) != null and "run_toggle.svg" in touch.button_texture(6).resource_path, "Spin button uses sm4j SVG")
-	_check(touch.button_texture(7) != null and "btn_menu.svg" in touch.button_texture(7).resource_path, "Pause button uses HD menu SVG")
+	_check(touch.button_caption(4) == "B", "Run button uses original B glyph")
+	_check(touch.button_caption(5) == "A", "Jump button uses original A glyph")
+	_check(touch.button_caption(6) == "BR", "Spin button uses original BR glyph")
+	_check(touch.button_caption(7) == "", "Pause button uses original create capsule")
 
 	var jump_btn: Button = _find_button(touch, "Jump")
 	var right_btn: Button = _find_button(touch, "▶")

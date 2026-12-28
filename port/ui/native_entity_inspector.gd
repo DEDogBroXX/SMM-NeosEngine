@@ -1,6 +1,5 @@
 class_name NativeEntityInspector
 extends NativePanel
-## Builds fields from the registered entity definition and writes through its editor adapter.
 
 const WRENCH_TEX: Texture2D = preload("res://ui/assets/settings/icon_wrench.svg")
 
@@ -25,13 +24,13 @@ func set_entity(target: GMObject, definition: EntityDef) -> void:
 
 func _ready() -> void:
 	super._ready()
-	heading(_definition.display_name)
+	heading(LocalizedEntityText.entity(_definition.display_name))
 	_values = _definition.normalize_props(_definition.read_editor_props(_target))
 	var form: VBoxContainer = scrolling_form()
 	for property: EntityPropDef in _definition.editable_props:
 		var field: Control = _make_field(property)
 		field.name = String(property.name)
-		labeled_field(form, property.label, field)
+		labeled_field(form, LocalizedEntityText.prop(property.label), field)
 	var done_btn: Button = action(body, "", dismissed.emit, true)
 	localize_text(&"common.done", done_btn.set_text)
 	done_btn.grab_focus()
@@ -50,7 +49,7 @@ func _make_field(property: EntityPropDef) -> Control:
 			for index: int in property.options.size():
 				var title: String = str(property.options[index])
 				if index < property.option_labels.size() and not property.option_labels[index].is_empty():
-					title = property.option_labels[index]
+					title = LocalizedEntityText.prop(property.option_labels[index])
 				choices.add_item(title)
 			choices.selected = property.options.find(int(value))
 			choices.item_selected.connect(_update_option.bind(property))

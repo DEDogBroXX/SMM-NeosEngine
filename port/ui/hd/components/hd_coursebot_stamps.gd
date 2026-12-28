@@ -1,6 +1,5 @@
 class_name HdCoursebotStamps
 extends RefCounted
-## Resolves localized Coursebot tag stamp sheets, regions and level metadata labels.
 
 const TAG_COUNT: int = 15
 const STAMP_SIZE: Vector2 = Vector2(405.0, 228.0)
@@ -64,7 +63,7 @@ static func theme_label(settings: Dictionary) -> String:
 	var theme_id: String = ThemeRegistry.canonical_id(settings.get("theme", "ground"), &"ground")
 	var formatted: String = theme_id.capitalize()
 	if settings.get("night_mode") == true:
-		return "%s · Night" % formatted
+		return "%s · %s" % [formatted, Locale.tr_key(&"editor.night")]
 	return formatted
 
 

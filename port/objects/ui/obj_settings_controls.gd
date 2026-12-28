@@ -10,7 +10,6 @@ var effect_hover: float = 0.0
 var ID = null
 
 
-# from objects/obj_settings_controls/Create_0.gml
 func _create() -> void:
 	key = 0.0
 	text = ""
@@ -22,7 +21,6 @@ func _create() -> void:
 	effect_hover = 0.0
 
 
-# from objects/obj_settings_controls/Step_0.gml
 func _step() -> void:
 	match key:
 		0.0:
@@ -47,7 +45,6 @@ func _step() -> void:
 			image_index = 6.0
 
 
-# from objects/obj_settings_controls/Draw_0.gml
 func _gm_draw() -> void:
 	GM.draw_set_halign(GM.fa_center)
 	GM.draw_sprite(sprite_index, -1.0, x, y)
@@ -58,26 +55,24 @@ func _gm_draw() -> void:
 		Scr.scr_anim_hover(self, x, y, anim, 2.0)
 
 
-# from objects/obj_settings_controls/Mouse_4.gml
 func _mouse_4() -> void:
 	match key:
 		0.0:
-			Scr.set_keys(self, 0.0, "Presiona Una Tecla...", 88.0)
+			Scr.set_keys(self, 0.0, Locale.tr_key(&"settings.press_key"), 88.0)
 		1.0:
-			Scr.set_keys(self, 1.0, "Presiona Una Tecla...", 90.0)
+			Scr.set_keys(self, 1.0, Locale.tr_key(&"settings.press_key"), 90.0)
 		2.0:
-			Scr.set_keys(self, 4.0, "Presiona Una Tecla...", 38.0)
+			Scr.set_keys(self, 4.0, Locale.tr_key(&"settings.press_key"), 38.0)
 		3.0:
-			Scr.set_keys(self, 5.0, "Presiona Una Tecla...", 40.0)
+			Scr.set_keys(self, 5.0, Locale.tr_key(&"settings.press_key"), 40.0)
 		4.0:
-			Scr.set_keys(self, 6.0, "Presiona Una Tecla...", 37.0)
+			Scr.set_keys(self, 6.0, Locale.tr_key(&"settings.press_key"), 37.0)
 		5.0:
-			Scr.set_keys(self, 7.0, "Presiona Una Tecla...", 39.0)
+			Scr.set_keys(self, 7.0, Locale.tr_key(&"settings.press_key"), 39.0)
 		6.0:
-			Scr.set_keys(self, 8.0, "Presiona Una Tecla...", 40.0)
+			Scr.set_keys(self, 8.0, Locale.tr_key(&"settings.press_key"), 40.0)
 
 
-# from objects/obj_settings_controls/Mouse_10.gml
 func _mouse_10() -> void:
 	if effect_hover == 0.0:
 		GM.audio_stop_sound(A.snd_settings_move)
@@ -85,6 +80,5 @@ func _mouse_10() -> void:
 	effect_hover = 1.0
 
 
-# from objects/obj_settings_controls/Mouse_11.gml
 func _mouse_11() -> void:
 	effect_hover = 0.0

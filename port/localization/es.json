@@ -224,6 +224,8 @@
     "common.back": "Atrás",
     "common.cancel": "Cancelar",
     "common.done": "Listo",
+    "common.ok": "Aceptar",
+    "common.on": "Sí",
     "course_world.backend_pending": "Servidor en linea aun no conectado. Conecta un proveedor para obtener datos reales.",
     "course_world.clear_check_done": "Verificación: superada",
     "course_world.clear_check_needed": "Supera el nivel antes de subirlo",
@@ -465,6 +467,8 @@
     "pause.title": "En pausa",
     "settings.character": "Personaje",
     "settings.fullscreen": "Pantalla completa",
+    "settings.hd_default": "Default",
+    "settings.hd_detailed": "Detallados",
     "settings.key_down": "Abajo",
     "settings.key_jump": "Saltar",
     "settings.key_left": "Izquierda",
@@ -480,6 +484,7 @@
     "title.menu_button": "Menú",
     "title.offline_badge": "Sin conexión",
     "title.offline_notice": "Modo sin conexión: solo hay niveles locales de Guardabot.",
-    "title.play": "Jugar"
+    "title.play": "Jugar",
+    "touch.create": "Crear"
   }
 }

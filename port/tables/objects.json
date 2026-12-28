@@ -1,5 +1,5 @@
 {
- "count": 811,
+ "count": 815,
  "objects": {
   "obj_big_pplant": {
    "index": 0,
@@ -53049,6 +53049,238 @@
    "gml_files": [
     "Create_0.gml",
     "Other_13.gml"
+   ]
+  },
+  "obj_torpedolauncher_res": {
+   "index": 811,
+   "parent": "obj_parent_resource_block",
+   "sprite": "spr_torpedolauncher_res",
+   "mask": null,
+   "visible": true,
+   "persistent": false,
+   "solid": false,
+   "managed": true,
+   "physicsObject": false,
+   "properties": [],
+   "overriddenProperties": [],
+   "folder": "Objects/Editor Res Objects",
+   "events": [
+    {
+     "type": 0,
+     "type_name": "Create",
+     "num": 0,
+     "file": "Create_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 3,
+     "type_name": "Step",
+     "num": 2,
+     "file": "Step_2.gml",
+     "file_exists": true
+    },
+    {
+     "type": 6,
+     "type_name": "Mouse",
+     "num": 4,
+     "file": "Mouse_4.gml",
+     "file_exists": true
+    },
+    {
+     "type": 7,
+     "type_name": "Other",
+     "num": 13,
+     "file": "Other_13.gml",
+     "file_exists": true
+    },
+    {
+     "type": 8,
+     "type_name": "Draw",
+     "num": 0,
+     "file": "Draw_0.gml",
+     "file_exists": true
+    }
+   ],
+   "gml_files": [
+    "Create_0.gml",
+    "Draw_0.gml",
+    "Mouse_4.gml",
+    "Other_13.gml",
+    "Step_2.gml"
+   ]
+  },
+  "obj_torpedo_base": {
+   "index": 812,
+   "parent": "obj_solid",
+   "sprite": "spr_torpedolauncher_res",
+   "mask": null,
+   "visible": true,
+   "persistent": false,
+   "solid": false,
+   "managed": true,
+   "physicsObject": false,
+   "properties": [],
+   "overriddenProperties": [],
+   "folder": "Objects/Enemies/Airship",
+   "events": [
+    {
+     "type": 0,
+     "type_name": "Create",
+     "num": 0,
+     "file": "Create_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 3,
+     "type_name": "Step",
+     "num": 0,
+     "file": "Step_0.gml",
+     "file_exists": true
+    }
+   ],
+   "gml_files": [
+    "Create_0.gml",
+    "Step_0.gml"
+   ]
+  },
+  "obj_torpedo_glove": {
+   "index": 813,
+   "parent": "obj_solid",
+   "sprite": "spr_torpedoglove",
+   "mask": null,
+   "visible": true,
+   "persistent": false,
+   "solid": false,
+   "managed": true,
+   "physicsObject": false,
+   "properties": [],
+   "overriddenProperties": [],
+   "folder": "Objects/Enemies/Airship",
+   "events": [
+    {
+     "type": 0,
+     "type_name": "Create",
+     "num": 0,
+     "file": "Create_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 0,
+     "file": "Alarm_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 1,
+     "file": "Alarm_1.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 2,
+     "file": "Alarm_2.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 3,
+     "file": "Alarm_3.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 4,
+     "file": "Alarm_4.gml",
+     "file_exists": true
+    },
+    {
+     "type": 3,
+     "type_name": "Step",
+     "num": 0,
+     "file": "Step_0.gml",
+     "file_exists": true
+    }
+   ],
+   "gml_files": [
+    "Alarm_0.gml",
+    "Alarm_1.gml",
+    "Alarm_2.gml",
+    "Alarm_3.gml",
+    "Alarm_4.gml",
+    "Create_0.gml",
+    "Step_0.gml"
+   ]
+  },
+  "obj_torpedo_ted": {
+   "index": 814,
+   "parent": "obj_deactenemyparent",
+   "sprite": "spr_torpedo",
+   "mask": null,
+   "visible": true,
+   "persistent": false,
+   "solid": false,
+   "managed": true,
+   "physicsObject": false,
+   "properties": [],
+   "overriddenProperties": [],
+   "folder": "Objects/Enemies/Airship",
+   "events": [
+    {
+     "type": 0,
+     "type_name": "Create",
+     "num": 0,
+     "file": "Create_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 0,
+     "file": "Alarm_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 2,
+     "type_name": "Alarm",
+     "num": 10,
+     "file": "Alarm_10.gml",
+     "file_exists": true
+    },
+    {
+     "type": 3,
+     "type_name": "Step",
+     "num": 0,
+     "file": "Step_0.gml",
+     "file_exists": true
+    },
+    {
+     "type": 7,
+     "type_name": "Other",
+     "num": 10,
+     "file": "Other_10.gml",
+     "file_exists": true
+    },
+    {
+     "type": 8,
+     "type_name": "Draw",
+     "num": 0,
+     "file": "Draw_0.gml",
+     "file_exists": true
+    }
+   ],
+   "gml_files": [
+    "Alarm_0.gml",
+    "Alarm_10.gml",
+    "Create_0.gml",
+    "Draw_0.gml",
+    "Other_10.gml",
+    "Step_0.gml"
    ]
   }
  }

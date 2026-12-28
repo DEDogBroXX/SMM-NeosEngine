@@ -11,12 +11,11 @@ var c_disabled: float = 0.0
 var disabled: float = 0.0
 
 
-# from objects/obj_bt_rename/Create_0.gml
 func _create() -> void:
 	image_speed = 0.0
 	image_index = 2.0
 	c_button = GM.make_colour_rgb(25.0, 42.0, 67.0)
-	text = "Nombre"
+	text = str(Locale.by_legacy_id(88))
 	effect_hover = 0.0
 	anim = 0.0
 	posy = 6.0
@@ -26,7 +25,6 @@ func _create() -> void:
 	disabled = 1.0
 
 
-# from objects/obj_bt_rename/Draw_0.gml
 func _gm_draw() -> void:
 	draw_self()
 	GM.draw_set_font(G.font_google)
@@ -39,7 +37,6 @@ func _gm_draw() -> void:
 		Scr.scr_anim_hover(self, x, y, anim, 1.0)
 
 
-# from objects/obj_bt_rename/Mouse_4.gml
 func _mouse_4() -> void:
 	if disabled == 0.0:
 		if G.levelguardabot != "" and press == 1.0 and image_index == 0.0 and GM.instance_find(A.obj_guardabot, 0).get("active") == 1.0:
@@ -47,7 +44,6 @@ func _mouse_4() -> void:
 			GM.instance_create_depth((GM.camera_get_view_x(GM.view_get_camera(0)) + 112.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 12.0), -22.0, A.obj_rename_control)
 
 
-# from objects/obj_bt_rename/Mouse_10.gml
 func _mouse_10() -> void:
 	if disabled == 0.0:
 		if GM.instance_find(A.obj_guardabot, 0).get("active") == 1.0:
@@ -57,6 +53,5 @@ func _mouse_10() -> void:
 			effect_hover = 1.0
 
 
-# from objects/obj_bt_rename/Mouse_11.gml
 func _mouse_11() -> void:
 	effect_hover = 0.0

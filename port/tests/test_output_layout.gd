@@ -1,5 +1,4 @@
 extends Node
-## Headless checks for native rendering size, letterboxing and pointer mapping.
 
 
 func _ready() -> void:
@@ -15,7 +14,7 @@ func _ready() -> void:
 		get_tree().root.size = entry[0]
 		GM.presentation.refresh_output_layout()
 		var rect: Rect2 = entry[1]
-		var pass_case: bool = GM.renderer.output_rect == rect and Vector2(GM.renderer.application_viewport.size) == rect.size
+		var pass_case: bool = GM.renderer.output_rect == rect and Vector2(GM.renderer.application_viewport.size) == Vector2(768.0, 432.0)
 		pass_case = pass_case and GM._output_to_view(rect.position).is_equal_approx(Vector2.ZERO)
 		pass_case = pass_case and GM._output_to_view(rect.end).is_equal_approx(Vector2(GM.VIEW_W, GM.VIEW_H))
 		pass_case = pass_case and GM.surface_get_width(GM.application_surface) == 768.0 and GM.surface_get_height(GM.application_surface) == 432.0
@@ -23,8 +22,11 @@ func _ready() -> void:
 			failed += 1
 			printerr("FAIL output layout window=%s expected=%s actual=%s world=%s" % [entry[0], rect, GM.renderer.output_rect, GM.renderer.application_viewport.size])
 	var mobile_size: Vector2 = Vector2(2400, 1080)
-	GM.renderer.output_rect = GM.presentation.output_rect_for_size(mobile_size, true)
-	if GM.renderer.output_rect != Rect2(Vector2.ZERO, mobile_size) or not GM._output_to_view(mobile_size / 2.0).is_equal_approx(Vector2(GM.VIEW_W, GM.VIEW_H) / 2.0):
+	GM.renderer.apply_output_layout(GM.presentation.output_rect_for_size(mobile_size, true))
+	var wide_rect_ok: bool = GM.renderer.output_rect == Rect2(Vector2.ZERO, mobile_size)
+	var wide_surface_ok: bool = Vector2(GM.renderer.application_viewport.size) == Vector2(768.0, 432.0)
+	var wide_view_ok: bool = GM._output_to_view(mobile_size / 2.0).is_equal_approx(Vector2(GM.VIEW_W, GM.VIEW_H) / 2.0)
+	if not (wide_rect_ok and wide_surface_ok and wide_view_ok):
 		failed += 1
 		printerr("FAIL Android wide screen output or touch mapping")
 	get_tree().root.size = original

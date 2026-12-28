@@ -1,6 +1,5 @@
 class_name HdMpCountdown
 extends Control
-## Layer-18 pre-match countdown cage showing course title, clear condition, players, and 3-2-1-GO.
 
 var _card: PanelContainer
 var _header_lbl: Label
@@ -61,7 +60,7 @@ func configure(level_title: String, clear_condition_text: String, slots: Array[D
 		hbox.add_child(icon)
 		var lbl: Label = Label.new()
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		lbl.text = "P%d %s" % [idx + 1, str(slot_dict.get("player_name", "Player"))]
+		lbl.text = "P%d %s" % [idx + 1, str(slot_dict.get("player_name", Locale.tr_key(&"mp.results.player")))]
 		HdMpStyle.apply_font(lbl, font, 14)
 		hbox.add_child(lbl)
 		_slots_row.add_child(chip)

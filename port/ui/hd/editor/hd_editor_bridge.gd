@@ -1,6 +1,5 @@
 class_name HdEditorBridge
 extends RefCounted
-## Deterministic bridge between HD editor controls and legacy rm_editor state objects.
 
 const STYLE_KEYS: Array[String] = ["smb", "smb3", "smw", "nsmbu"]
 const THEME_ORDER: Array[String] = [
@@ -519,8 +518,8 @@ static func card_display_name(card: GMObject) -> String:
 	if not card.custom_entity_id.is_empty():
 		var custom_def: EntityDef = EntityRegistry.by_id(card.custom_entity_id)
 		if custom_def != null and not custom_def.display_name.is_empty():
-			return custom_def.display_name
-		return _prettify_object_name(String(card.custom_entity_id))
+			return LocalizedEntityText.entity(custom_def.display_name)
+		return LocalizedEntityText.entity(_prettify_object_name(String(card.custom_entity_id)))
 	var panel: GMObject = wheel_panel()
 	if (
 		card.disabled == 1.0
@@ -535,8 +534,8 @@ static func card_display_name(card: GMObject) -> String:
 	var obj_name: String = GM.object_get_name(obj_id)
 	var def: EntityDef = EntityRegistry.by_editor_object(StringName(obj_name))
 	if def != null and not def.display_name.is_empty():
-		return def.display_name
-	return _prettify_object_name(obj_name)
+		return LocalizedEntityText.entity(def.display_name)
+	return LocalizedEntityText.entity(_prettify_object_name(obj_name))
 
 
 static func _prettify_object_name(raw_name: String) -> String:
