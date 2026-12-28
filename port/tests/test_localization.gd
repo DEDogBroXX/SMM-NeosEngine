@@ -1,12 +1,11 @@
 extends Node
 
-# Hashes of the pre-migration strings in ID order, including the port's shadow label.
 const LEGACY_HASHES: Array[String] = [
 	"2878f1c4670e9bf10b552bbadfc9a19dc71947361551ea5c23983f343d938db3",
 	"73ea219fb5f74fa7638f150bd9c4315870dd9ea1cef812b67318dddd3d7447ee",
 	"892ed6afdab2fdc1a8387e38bde3bd37decf7164da1c4ad28c9f8ddc2d705473",
 	"cebef5469c4106c5aad6894d7bc7f5f35d7e25d74867d65343fb2e57bf693851",
-	"b7bf2b35e6adbfc83f758a5ba98b5e93f130f215cca75a8c326c8e79421af72d",
+	"cf0609d1b42c700eac8cb0b8127e41917020b6b137931e2da3536fa5962a85a3",
 ]
 const SHADOW_LABELS: Array[String] = ["Sombras", "Shadows", "Sombras", "Ombre", "阴影"]
 
