@@ -9,16 +9,16 @@ const PAUSE: int = 7
 const SOURCE_BASE: int = 1000
 const DIR_VECTORS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
 const LATIN_FONT: Font = preload("res://assets/fonts/MARIOMAKER.otf")
-const CJK_FONT: Font = preload("res://assets/fonts/fontcjk.ttf")
+const PAUSE_SHEET: Texture2D = preload("res://assets/sprites/spr_nkey_pause.png")
+const PAUSE_REF_HEIGHT: float = 216.0
+const PAUSE_ICON_SIZE: float = 16.0
+const PAUSE_BOTTOM_MARGIN: float = 7.0
 const RING_IDLE: Color = Color(1.0, 1.0, 1.0, 0.42)
 const RING_ACTIVE: Color = Color(1.0, 1.0, 1.0, 0.95)
 const GLYPH_IDLE: Color = Color(1.0, 1.0, 1.0, 0.55)
 const GLYPH_ACTIVE: Color = Color(1.0, 1.0, 1.0, 1.0)
 const HOLD_IDLE: Color = Color(1.0, 1.0, 1.0, 0.05)
 const HOLD_ACTIVE: Color = Color(1.0, 1.0, 1.0, 0.22)
-const CREATE_FILL: Color = Color(0.16, 0.13, 0.21, 0.78)
-const CREATE_PRESSED: Color = Color(0.24, 0.21, 0.30, 0.88)
-const CREATE_INK: Color = Color(1.0, 1.0, 1.0, 0.95)
 
 var _buttons: Array[_TouchButton] = []
 var _contacts: Dictionary[int, int] = {}
@@ -78,10 +78,12 @@ func _layout() -> void:
 	for index: int in 3:
 		_buttons[4 + index].size = Vector2(diameter, diameter)
 		_buttons[4 + index].position = key_centers[index] - Vector2(radius, radius)
-	var create_size: Vector2 = Vector2(roundf(height * 0.225), roundf(height * 0.104))
-	var create_pos: Vector2 = Vector2(roundf(height * 0.036), size.y - roundf(height * 0.028) - create_size.y)
-	_buttons[PAUSE].size = create_size
-	_buttons[PAUSE].position = create_pos
+	var pause_size: float = clampf(roundf(height * PAUSE_ICON_SIZE / PAUSE_REF_HEIGHT), 28.0, 96.0)
+	_buttons[PAUSE].size = Vector2(pause_size, pause_size)
+	_buttons[PAUSE].position = Vector2(
+		roundf(size.x * 0.5 - pause_size * 0.5),
+		roundf(size.y - height * PAUSE_BOTTOM_MARGIN / PAUSE_REF_HEIGHT - pause_size)
+	)
 	queue_redraw()
 
 
@@ -179,7 +181,10 @@ class _TouchButton extends Button:
 				queue_redraw()
 
 	func _ready() -> void:
-		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		texture_filter = (
+			CanvasItem.TEXTURE_FILTER_NEAREST if kind == PAUSE
+			else CanvasItem.TEXTURE_FILTER_LINEAR
+		)
 		clip_contents = false
 		var empty: StyleBoxEmpty = StyleBoxEmpty.new()
 		for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
@@ -197,7 +202,7 @@ class _TouchButton extends Button:
 		elif kind >= 4 and kind < 7:
 			_draw_key()
 		elif kind == PAUSE:
-			_draw_create()
+			_draw_pause()
 
 	func _draw_pad() -> void:
 		var center: Vector2 = size * 0.5
@@ -231,31 +236,10 @@ class _TouchButton extends Button:
 			GLYPH_ACTIVE if pressed_visual else GLYPH_IDLE
 		)
 
-	func _draw_create() -> void:
-		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = CREATE_PRESSED if pressed_visual else CREATE_FILL
-		box.border_color = Color(1.0, 1.0, 1.0, 0.16)
-		box.set_border_width_all(2)
-		box.set_corner_radius_all(int(roundf(size.y * 0.28)))
-		box.anti_aliasing = true
-		draw_style_box(box, Rect2(Vector2.ZERO, size))
-		var bar_w: float = maxf(3.0, size.y * 0.115)
-		var bar_h: float = size.y * 0.40
-		var icon_x: float = size.x * 0.14
-		var icon_y: float = (size.y - bar_h) * 0.5
-		draw_rect(Rect2(icon_x, icon_y, bar_w, bar_h), CREATE_INK)
-		draw_rect(Rect2(icon_x + bar_w * 2.2, icon_y, bar_w, bar_h), CREATE_INK)
-		var label: String = _create_label()
-		var is_cjk: bool = label.unicode_at(0) > 127
-		var font: Font = CJK_FONT if is_cjk else LATIN_FONT
-		var font_size: int = int(roundf(size.y * (0.66 if is_cjk else 0.42)))
-		var text_w: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var text_span: float = size.x - icon_x - bar_w * 3.2 - text_w
-		var text_x: float = icon_x + bar_w * 3.2 + maxf(0.0, text_span * 0.5 - size.x * 0.05)
-		var font_shift: float = font.get_ascent(font_size) - font.get_descent(font_size)
-		var baseline_y: float = size.y * 0.5 + font_shift * 0.5
-		var label_pos: Vector2 = Vector2(text_x, baseline_y)
-		draw_string(font, label_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, CREATE_INK)
-
-	func _create_label() -> String:
-		return Locale.tr_key(&"touch.create")
+	func _draw_pause() -> void:
+		var frame: int = 1 if pressed_visual else 0
+		draw_texture_rect_region(
+			PAUSE_SHEET,
+			Rect2(Vector2.ZERO, size),
+			Rect2(frame * PAUSE_ICON_SIZE, 0.0, PAUSE_ICON_SIZE, PAUSE_ICON_SIZE)
+		)
