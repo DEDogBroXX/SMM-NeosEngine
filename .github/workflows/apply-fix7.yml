@@ -1,0 +1,39 @@
+name: Apply centered pause and original SMMWE create button
+
+on:
+  push:
+    paths:
+      - patch7.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract patch into repository
+        run: |
+          unzip -o patch7.zip
+          rm -f patch7.zip .github/workflows/apply-fix7.yml
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Center touch pause key and restore original SMMWE create clapperboard"
+            git push
+          fi
+
+      - name: Trigger Android build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-android.yml --ref "${GITHUB_REF_NAME}"
