@@ -24,11 +24,17 @@ func _ready() -> void:
 	check(GM.runtime._pending_room == pending and GM.room != A.rm_course_world, "online button stays in the offline flow")
 	GM.instance_destroy(online)
 	var course = GM.instance_create(0.0, 0.0, A.obj_button_home)
-	for frame: float in [1.0, 2.0]:
-		course.image_index = frame
-		course.press = 1.0
-		course._mouse_4()
-		check(course.press == 1.0 and not GM.instance_exists(A.obj_iname_control2), "online course entry remains inert")
+	course.image_index = 1.0
+	course.press = 1.0
+	course._mouse_4()
+	check(course.press == 1.0 and not GM.instance_exists(A.obj_iname_control2), "unused home slot stays inert")
+	course.image_index = 2.0
+	course.press = 1.0
+	course._mouse_4()
+	check(
+		course.press == 0.0 and course.alarm[1] == 15.0 and not GM.instance_exists(A.obj_iname_control2),
+		"online course entry starts the course world transition"
+	)
 	GM.instance_destroy(course)
 
 	var coin: GMObject = GM.instance_create(184.0, 100.0, A.obj_coin)

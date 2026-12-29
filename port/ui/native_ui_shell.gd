@@ -513,6 +513,15 @@ func _update_touch() -> void:
 	var single_ok: bool = playable and level != null and level.editor == 0.0
 	var mp_ok: bool = active and is_multiplayer_match_active()
 	_touch.visible = (single_ok or mp_ok) and _panel == null and _settings == null
+	_sync_creator_button(active and single_ok)
+
+
+func _sync_creator_button(hide_button: bool) -> void:
+	if not GM.instance_exists(A.obj_creator_jugar_editar):
+		return
+	for inst: GMObject in GM.with_list(A.obj_creator_jugar_editar):
+		if inst.visible == hide_button:
+			inst.visible = not hide_button
 
 func _update_layout() -> void:
 	var area: Rect2 = Rect2(Vector2.ZERO, _root.size)

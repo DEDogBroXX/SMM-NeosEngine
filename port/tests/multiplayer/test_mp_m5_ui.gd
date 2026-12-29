@@ -63,7 +63,6 @@ func _test_lobby_and_lan_browser() -> void:
 	var lan_list: VBoxContainer = lobby.find_child("LanListBox", true, false) as VBoxContainer
 	_check(lan_list != null and lan_list.get_child_count() == 1, "LAN browser renders discovered room")
 
-	# Direct connect validation
 	(lobby.find_child("DirectConnectButton", true, false) as BaseButton).pressed.emit()
 	await _sync_frames()
 	(lobby.find_child("DirectAddressInput", true, false) as LineEdit).text = ""
@@ -101,7 +100,6 @@ func _test_room_transfer_countdown_and_hud() -> void:
 	var slot1_name: Label = room.find_child("SlotCard1", true, false).find_child("SlotNameLabel", true, false) as Label
 	_check(slot1_name != null and slot1_name.text.contains("GuestM5"), "Room slot card shows connected guest")
 
-	# Host selects level and starts match
 	var err_msg: String = _harness.host.select_level_file(G.editor.levels_directory, SAMPLE_LEVEL_NAME)
 	_check(err_msg.is_empty(), "Host selects level file cleanly")
 	await _sync_frames()
@@ -151,14 +149,12 @@ func _test_room_transfer_countdown_and_hud() -> void:
 	_check(key_box.visible and flag_badge.visible, "HUD shows slot keys and black flag badge")
 	_check(lives_lbl.visible and lives_lbl.text.contains("5") and lives_banner.visible, "HUD shows active lives limit")
 
-	# Off-screen pointers test: P0 inside screen, P1 far right off-screen
 	hud.update_offscreen_pointers({0: Vector2(100.0, 100.0), 1: Vector2(900.0, 120.0)}, Vector2.ZERO, 0,
 		_harness.host.build_match_hud_snapshot())
 	var ptr0: Control = hud.find_child("OffscreenPointer0", true, false) as Control
 	var ptr1: Control = hud.find_child("OffscreenPointer1", true, false) as Control
 	_check(not ptr0.visible and ptr1.visible, "Off-screen pointer hides local player and shows off-screen opponent")
 
-	# 5-locale live switching
 	for lang_idx: int in 5:
 		G.config.language = float(lang_idx)
 		await _sync_frames()
@@ -200,7 +196,6 @@ func _test_non_freezing_pause_and_results() -> void:
 		await _sync_frames()
 		_check(not rules.restart_votes.has(0), "Restart Self withdraws prior global restart vote")
 
-	# Goal adjudication -> POST_MATCH -> HdMpResults
 	rules.submit_goal_touch(0, MultiplayerRulesConfig.EndPiece.FLAGPOLE_SMB1, false)
 	rules.finalize_tick_goal_touches()
 	rules.submit_goal_touch(1, MultiplayerRulesConfig.EndPiece.FLAGPOLE_SMB1, false)
@@ -236,7 +231,7 @@ func _test_android_touch_and_safe_area() -> void:
 		hud.update_hud(_harness.host, _harness.host.build_match_hud_snapshot())
 		await _sync_frames()
 		var net_badge: Control = hud.find_child("NetworkBadge", true, false) as Control
-		var pause_btn_ctrl: Control = touch.get_children().back() as Control
+		var pause_btn_ctrl: Control = touch.get_child(TouchPlayControls.PAUSE) as Control
 		_check(
 			net_badge != null and pause_btn_ctrl != null
 			and not net_badge.get_global_rect().intersects(pause_btn_ctrl.get_global_rect()),

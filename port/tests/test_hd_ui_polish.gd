@@ -34,14 +34,15 @@ func _test_touch_controls() -> void:
 	await get_tree().process_frame
 
 	var buttons: Array[Node] = touch.find_children("*", "Button", true, false)
-	_check(buttons.size() == TouchPlayControls.LABELS.size(), "TouchPlayControls exposes all 8 Button nodes")
+	_check(buttons.size() == TouchPlayControls.LABELS.size(), "TouchPlayControls exposes every labeled Button node")
 	for i: int in TouchPlayControls.LABELS.size():
 		var btn: Button = _find_button(touch, TouchPlayControls.LABELS[i])
 		_check(btn != null, "Touch button exists for %s" % TouchPlayControls.LABELS[i])
 	_check(touch.button_caption(4) == "BR", "Run button uses original BR glyph")
 	_check(touch.button_caption(5) == "A", "Jump button uses original A glyph")
 	_check(touch.button_caption(6) == "AL", "Spin button uses original AL glyph")
-	_check(touch.button_caption(7) == "", "Pause button uses original create capsule")
+	_check(touch.button_caption(7) == "", "Pause button uses original pixel icon")
+	_check(touch.button_caption(8) == "B", "Grab button uses original B glyph")
 
 	var jump_btn: Button = _find_button(touch, "Jump")
 	var right_btn: Button = _find_button(touch, "▶")

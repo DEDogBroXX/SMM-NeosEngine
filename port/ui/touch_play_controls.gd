@@ -3,16 +3,19 @@ extends Control
 
 signal pause_requested
 
-const LABELS: Array[String] = ["◀", "▶", "▲", "▼", "Run", "Jump", "Spin", "Ⅱ"]
-const GLYPHS: Array[String] = ["", "", "", "", "BR", "A", "AL", ""]
+const LABELS: Array[String] = ["◀", "▶", "▲", "▼", "Run", "Jump", "Spin", "Ⅱ", "B"]
+const GLYPHS: Array[String] = ["", "", "", "", "BR", "A", "AL", "", "B"]
+const RUN_LOCK: int = 4
 const PAUSE: int = 7
+const GRAB: int = 8
 const SOURCE_BASE: int = 1000
 const DIR_VECTORS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
 const LATIN_FONT: Font = preload("res://assets/fonts/MARIOMAKER.otf")
 const PAUSE_SHEET: Texture2D = preload("res://assets/sprites/spr_nkey_pause.png")
 const PAUSE_REF_HEIGHT: float = 216.0
 const PAUSE_ICON_SIZE: float = 16.0
-const PAUSE_BOTTOM_MARGIN: float = 7.0
+const PAUSE_DRAW_SIZE: float = 32.0
+const PAUSE_MARGIN: float = 0.045
 const RING_IDLE: Color = Color(1.0, 1.0, 1.0, 0.42)
 const RING_ACTIVE: Color = Color(1.0, 1.0, 1.0, 0.95)
 const GLYPH_IDLE: Color = Color(1.0, 1.0, 1.0, 0.55)
@@ -41,6 +44,13 @@ func _ready() -> void:
 	resized.connect(_layout)
 	visibility_changed.connect(_clear_when_hidden)
 	_layout()
+
+
+func _process(_delta: float) -> void:
+	if _buttons.size() > RUN_LOCK:
+		var latched: bool = G.key_br == 1.0
+		if _buttons[RUN_LOCK].pressed_visual != latched:
+			_buttons[RUN_LOCK].pressed_visual = latched
 
 
 func button_caption(index: int) -> String:
@@ -78,11 +88,14 @@ func _layout() -> void:
 	for index: int in 3:
 		_buttons[4 + index].size = Vector2(diameter, diameter)
 		_buttons[4 + index].position = key_centers[index] - Vector2(radius, radius)
-	var pause_size: float = clampf(roundf(height * PAUSE_ICON_SIZE / PAUSE_REF_HEIGHT), 28.0, 96.0)
+	var grab_center: Vector2 = Vector2(right_x - spacing, bottom_y)
+	_buttons[GRAB].size = Vector2(diameter, diameter)
+	_buttons[GRAB].position = grab_center - Vector2(radius, radius)
+	var pause_size: float = clampf(roundf(height * PAUSE_DRAW_SIZE / PAUSE_REF_HEIGHT), 44.0, 120.0)
 	_buttons[PAUSE].size = Vector2(pause_size, pause_size)
 	_buttons[PAUSE].position = Vector2(
-		roundf(size.x * 0.5 - pause_size * 0.5),
-		roundf(size.y - height * PAUSE_BOTTOM_MARGIN / PAUSE_REF_HEIGHT - pause_size)
+		roundf(height * PAUSE_MARGIN),
+		roundf(size.y - height * PAUSE_MARGIN - pause_size)
 	)
 	queue_redraw()
 
@@ -93,6 +106,9 @@ func _press(event: InputEvent, action: int) -> void:
 		if action == PAUSE:
 			_buttons[PAUSE].pressed_visual = true
 			pause_requested.emit()
+		elif action == RUN_LOCK:
+			G.key_br = 0.0 if G.key_br == 1.0 else 1.0
+			_sync_pressed_visuals()
 		else:
 			_contacts[event.index] = action
 			GM.set_virtual_key_state(SOURCE_BASE + event.index, _key(action), true)
@@ -109,6 +125,8 @@ func _input(event: InputEvent) -> void:
 				get_viewport().set_input_as_handled()
 	elif event is InputEventScreenDrag and _contacts.has(event.index):
 		var next_action: int = _hit_button(event.position)
+		if next_action == RUN_LOCK or next_action == PAUSE:
+			next_action = -1
 		var previous: int = _contacts[event.index]
 		if previous != next_action:
 			_contacts[event.index] = next_action
@@ -118,7 +136,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _hit_button(point: Vector2) -> int:
-	for index: int in range(PAUSE):
+	for index: int in _buttons.size():
+		if index == PAUSE:
+			continue
 		if _buttons[index].get_global_rect().has_point(point):
 			return index
 	return -1
@@ -129,7 +149,11 @@ func _key(action: int) -> int:
 		G.config.key_left, G.config.key_right, G.config.key_up, G.config.key_down,
 		G.config.key_run, G.config.key_jump, G.config.key_spin_jump,
 	]
-	return int(keys[action]) if action >= 0 else 0
+	if action == GRAB:
+		return int(G.config.key_run)
+	if action == RUN_LOCK:
+		return 0
+	return int(keys[action]) if action >= 0 and action < keys.size() else 0
 
 
 func _release(finger: int) -> void:
@@ -140,7 +164,7 @@ func _release(finger: int) -> void:
 
 func _sync_pressed_visuals() -> void:
 	for index: int in _buttons.size():
-		if index == PAUSE:
+		if index == PAUSE or index == RUN_LOCK:
 			continue
 		var active: bool = false
 		for finger: int in _contacts:
@@ -148,6 +172,8 @@ func _sync_pressed_visuals() -> void:
 				active = true
 				break
 		_buttons[index].pressed_visual = active
+	if _buttons.size() > RUN_LOCK:
+		_buttons[RUN_LOCK].pressed_visual = G.key_br == 1.0
 
 
 func _clear_when_hidden() -> void:
@@ -199,7 +225,7 @@ class _TouchButton extends Button:
 	func _draw() -> void:
 		if kind >= 0 and kind < 4:
 			_draw_pad()
-		elif kind >= 4 and kind < 7:
+		elif (kind >= 4 and kind < 7) or kind == GRAB:
 			_draw_key()
 		elif kind == PAUSE:
 			_draw_pause()
