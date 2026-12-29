@@ -94,7 +94,7 @@ func _layout() -> void:
 	var pause_size: float = clampf(roundf(height * PAUSE_DRAW_SIZE / PAUSE_REF_HEIGHT), 44.0, 120.0)
 	_buttons[PAUSE].size = Vector2(pause_size, pause_size)
 	_buttons[PAUSE].position = Vector2(
-		roundf(height * PAUSE_MARGIN),
+		roundf(size.x * 0.5 - pause_size * 0.5),
 		roundf(size.y - height * PAUSE_MARGIN - pause_size)
 	)
 	queue_redraw()
