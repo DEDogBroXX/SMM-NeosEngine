@@ -11,9 +11,9 @@ const MP_CONTROLLER = preload("res://ui/hd/multiplayer/mp_ui_controller.gd")
 const LOAD_GUARDABOT = preload("res://objects/ui/obj_load_guardabot.gd")
 const INSPECTOR_CLICK_DISTANCE: float = 6.0
 
-## 默认启用 SMM1 风格的 HD 界面（标题、编辑器、选关面板）。设为 false 时回退到
-## GameMaker 原版 384×216 像素菜单；旧的像素编辑器面板只在回退模式里绘制。
-var use_hd_ui: bool = true
+## 默认使用 SMM:WE 3.6.0 原版 384×216 像素 UI（标题、编辑器、关卡机器人、暂停、设置）。
+## 设为 true 可启用 SMM2 风格的 HD 矢量皮肤；默认关闭以保证所有界面布局与按键和 3.6.0 一致。
+var use_hd_ui: bool = false
 
 var enabled_for_tests: bool = false
 var touch_for_tests: bool = false
@@ -35,7 +35,6 @@ var _entered_course_world_play: bool = false
 var _clear_check_filename: String = ""
 var _entered_clear_check_play: bool = false
 var _pending_upload_filename: String = ""
-var _course_world_panel_active: bool = false
 
 @onready var hd_ui: HdUiRoot = $HdUiRoot
 
@@ -81,7 +80,7 @@ func _room_overlays_enabled() -> bool:
 	return use_hd_ui or enabled_for_tests
 
 func _panels_enabled() -> bool:
-	return uses_native_ui() or _course_world_panel_active
+	return uses_native_ui()
 
 func has_hd_room_overlay(room: int) -> bool:
 	return _room_overlays_enabled() and GM.room == room and hd_ui.has_room_overlay(room)
@@ -220,8 +219,6 @@ func play_course_world_level(
 func show_course_world(initial_section: String = "hub") -> bool:
 	if _panel != null or _settings != null:
 		return false
-	if not uses_native_ui():
-		_course_world_panel_active = true
 	if not _panels_enabled():
 		return false
 	var panel: HdCourseWorld = COURSE_WORLD.instantiate() as HdCourseWorld
@@ -333,7 +330,6 @@ func is_touch_controls_visible() -> bool:
 
 func close_panels() -> void:
 	_pressed_entity = null
-	_course_world_panel_active = false
 	if _settings != null:
 		_remove(_settings)
 		_settings = null

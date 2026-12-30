@@ -8,6 +8,7 @@ var _activations: int = 0
 
 func _ready() -> void:
 	GM.auto_tick = false
+	_check(not NativeUI.use_hd_ui, "The default UI is the 3.6.0 pixel skin")
 	NativeUI.use_hd_ui = false
 	get_window().size = Vector2i(1152, 648)
 	var hd_ui: HdUiRoot = NativeUI.hd_ui

@@ -1,9 +1,9 @@
 extends GMObject
 
 const IMPORT_BUTTON_RECT: Rect2 = Rect2(42.0, 32.0, 62.0, 16.0)
-const IMPORT_BG_RGB: Array[float] = [28.0, 65.0, 109.0]
-const IMPORT_BG_HOVER_RGB: Array[float] = [47.0, 86.0, 150.0]
-const IMPORT_BORDER_RGB: Array[float] = [152.0, 150.0, 164.0]
+## 与 spr_guardabot_tabs 完全一致的 3.6.0 原版标签栏配色，不引入额外边框样式。
+const IMPORT_BG_RGB: Array[float] = [56.0, 79.0, 118.0]
+const IMPORT_BG_HOVER_RGB: Array[float] = [72.0, 96.0, 138.0]
 
 var c_cont: float = 0.0
 var active: float = 0.0
@@ -162,16 +162,13 @@ func _draw_import_button(vx: float, vy: float) -> void:
 		IMPORT_BUTTON_RECT.size.x, IMPORT_BUTTON_RECT.size.y
 	)
 	var bg_rgb: Array[float] = IMPORT_BG_HOVER_RGB if import_hover else IMPORT_BG_RGB
-	var border_rgb: Array[float] = [255.0, 255.0, 255.0] if import_hover else IMPORT_BORDER_RGB
 	GM.draw_set_color(GM.make_colour_rgb(bg_rgb[0], bg_rgb[1], bg_rgb[2]))
 	GM.draw_rectangle(rect.position.x, rect.position.y, rect.end.x - 1.0, rect.end.y - 1.0, false)
-	GM.draw_set_color(GM.make_colour_rgb(border_rgb[0], border_rgb[1], border_rgb[2]))
-	GM.draw_rectangle(rect.position.x, rect.position.y, rect.end.x - 1.0, rect.end.y - 1.0, true)
 	var label: String = Locale.tr_key(&"level_import.button")
 	GM.draw_set_font(G.font_google)
 	GM.draw_set_halign(GM.fa_left)
 	GM.draw_set_valign(GM.fa_top)
-	GM.draw_set_color(GM.c_white)
+	GM.draw_set_color(c_cont if import_hover else GM.c_white)
 	var text_w: float = GM.string_width(label)
 	var text_h: float = GM.string_height(label)
 	GM.draw_text(
