@@ -1,0 +1,39 @@
+name: Apply five-feature bundle
+
+on:
+  push:
+    paths:
+      - patch9.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract patch into repository
+        run: |
+          unzip -o patch9.zip
+          rm -f patch9.zip .github/workflows/apply-fix9.yml
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Guard null lookups, skin SMM1 UI, add endurance challenge, HD Luigi/Toad/Toadette and the seven Koopalings"
+            git push
+          fi
+
+      - name: Trigger Android build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build-android.yml --ref "${GITHUB_REF_NAME}"
