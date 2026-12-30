@@ -495,6 +495,10 @@
     "title.offline_badge": "离线",
     "title.offline_notice": "离线模式：仅可使用本地关卡机器人中的关卡。",
     "title.play": "游玩",
-    "touch.create": "创作"
+    "touch.create": "创作",
+    "level_import.button": "导入关卡",
+    "level_import.choose": "选择要导入的关卡文件",
+    "level_import.success": "已导入关卡：%s",
+    "level_import.error": "导入失败：%s"
   }
 }

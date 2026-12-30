@@ -118,6 +118,11 @@ func _verify_coursebot() -> void:
 	_check(local_tab != null and local_tab.text == "自己的关卡", "Coursebot tab localizes in place")
 	G.config.language = float(Locale.ENGLISH)
 	await _sync_frames()
+	var import_btn: Button = browser.find_child("ImportButton", true, false) as Button
+	_check(
+		import_btn != null and import_btn.text == Locale.tr_key(&"level_import.button"),
+		"Coursebot exposes a localized import button",
+	)
 
 	get_window().size = Vector2i(1600, 900)
 	GM.tick()

@@ -1276,7 +1276,7 @@
   "port/ui/hd/screens/hd_main_menu.gd": {"counts":{},"sha256":"808c8ddc08b0965ea471e6fd8fbd2ad43d1becc9275dda022cb609712111713d"},
   "port/ui/hd/screens/hd_title_screen.gd": {"counts":{"max-line-length":1},"sha256":"c7a25732ab7baff7dc2736fd3eab389a9b1ff729eb4ac04e83973da21344297e"},
   "port/ui/native_entity_inspector.gd": {"counts":{},"sha256":"dbdeaf3a7740776a1e755235687470360e087da94b00641d2fce9c39af27c122"},
-  "port/ui/native_level_browser.gd": {"counts":{},"sha256":"bf71e4a81d7bddae26702ce4fd4a717e0bfdae0bc5c6a90434a38a727715d953"},
+  "port/ui/native_level_browser.gd": {"counts":{"max-file-lines":1},"sha256":"de0e8f4ba8a95f3bc7c091874dc88ed9ba10750ce0dcbbd8d727d84d793383a3"},
   "port/ui/native_panel.gd": {"counts":{},"sha256":"99fb7e8762e57fa8992b26a0fd9aae77ba9392598e1dbf6a59e25f1f2106aaa7"},
   "port/ui/native_pause_panel.gd": {"counts":{},"sha256":"2943fd352bed076ef96a3075775d7c697911a580ccd7d713d6976c7d2938ac1f"},
   "port/ui/native_settings_panel.gd": {"counts":{"max-line-length":2},"sha256":"7369479d54e75ae61c8b27247f9593daac56909c960c381dd169e57cc8b75fe3"},

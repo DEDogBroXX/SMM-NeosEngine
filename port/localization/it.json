@@ -495,6 +495,10 @@
     "title.offline_badge": "Offline",
     "title.offline_notice": "Modalità offline: sono disponibili solo i livelli locali di Coursebot.",
     "title.play": "Gioca",
-    "touch.create": "Crea"
+    "touch.create": "Crea",
+    "level_import.button": "Importa livello",
+    "level_import.choose": "Scegli un file di livello da importare",
+    "level_import.success": "Livello importato: %s",
+    "level_import.error": "Importazione non riuscita: %s"
   }
 }

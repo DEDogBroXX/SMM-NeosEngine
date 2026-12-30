@@ -495,6 +495,10 @@
     "title.offline_badge": "Sin conexión",
     "title.offline_notice": "Modo sin conexión: solo hay niveles locales de Guardabot.",
     "title.play": "Jugar",
-    "touch.create": "Crear"
+    "touch.create": "Crear",
+    "level_import.button": "Importar nivel",
+    "level_import.choose": "Elige un archivo de nivel para importar",
+    "level_import.success": "Nivel importado: %s",
+    "level_import.error": "Error al importar: %s"
   }
 }

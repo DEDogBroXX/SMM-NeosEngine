@@ -5,6 +5,7 @@ const COL_AABB: int = 0
 const COL_PRECISE: int = 1
 const COL_ROTRECT: int = 2
 const MAX_PAGE_WIDTH: int = 2048
+const MAX_PAGE_HEIGHT: int = 2048
 
 var index: int = -1
 var name: String = ""
@@ -28,6 +29,7 @@ var _tex: Texture2D = null
 var cull_r: float = 0.0
 var _tex_tried: bool = false
 var _pages: Array[Texture2D] = []
+var _page_cols: int = 0
 var _page_frames: int = 0
 var _pages_tried: bool = false
 
@@ -51,30 +53,49 @@ func _ensure_pages() -> void:
 	if _pages_tried:
 		return
 	_pages_tried = true
-	if frames <= 1 or width <= 0 or height <= 0 or width > MAX_PAGE_WIDTH:
-		return
-	var src: Texture2D = texture()
-	var img: Image = null
-	if src != null and src.get_width() > MAX_PAGE_WIDTH and src.get_width() == width * frames:
-		img = src.get_image()
-	if img != null and not img.is_empty() and img.is_compressed() and img.decompress() != OK:
-		img = null
 	if (
-		img == null or img.is_empty()
-		or img.get_width() != width * frames or img.get_height() != height
+		frames <= 1 or width <= 0 or height <= 0
+		or width > MAX_PAGE_WIDTH or height > MAX_PAGE_HEIGHT
+		or width * frames <= MAX_PAGE_WIDTH
 	):
 		return
-	var per_page: int = mini(int(floor(float(MAX_PAGE_WIDTH) / float(width))), frames)
-	if per_page < 1 or per_page >= frames:
+	var img: Image = _source_image()
+	if img == null or img.get_width() != width * frames or img.get_height() != height:
 		return
+	var cols: int = maxi(1, mini(frames, int(floor(float(MAX_PAGE_WIDTH) / float(width)))))
+	var rows: int = maxi(1, int(floor(float(MAX_PAGE_HEIGHT) / float(height))))
+	var per_page: int = cols * rows
 	var page_count: int = int(ceil(float(frames) / float(per_page)))
 	for page: int in range(page_count):
 		var first: int = page * per_page
 		var count: int = mini(per_page, frames - first)
-		var page_img: Image = Image.create(width * count, height, false, img.get_format())
-		page_img.blit_rect(img, Rect2i(first * width, 0, width * count, height), Vector2i.ZERO)
+		var page_rows: int = int(ceil(float(count) / float(cols)))
+		var page_img: Image = Image.create(cols * width, page_rows * height, false, img.get_format())
+		for slot: int in range(count):
+			var src_x: int = (first + slot) * width
+			var dst: Vector2i = Vector2i((slot % cols) * width, int(floor(float(slot) / float(cols))) * height)
+			page_img.blit_rect(img, Rect2i(src_x, 0, width, height), dst)
 		_pages.append(ImageTexture.create_from_image(page_img))
+	_page_cols = cols
 	_page_frames = per_page
+
+
+func _source_image() -> Image:
+	# The CPU-side image is authoritative: a device may clamp or reject the GPU
+	# texture when the strip is wider than its texture limit, while the imported
+	# pixels are still intact.
+	var src: Texture2D = texture()
+	if src == null:
+		return null
+	var img: Image = src.get_image()
+	if img == null or img.is_empty():
+		return null
+	if img.is_compressed():
+		var unpacked: Image = img.duplicate() as Image
+		if unpacked == null or unpacked.decompress() != OK:
+			return null
+		return unpacked
+	return img
 
 
 func _wrap_frame(frame: int) -> int:
@@ -90,24 +111,31 @@ func frame_texture(frame: int) -> Texture2D:
 	if _pages.is_empty():
 		return texture()
 	var f: int = _wrap_frame(frame)
-	var page: int = mini(int(floor(float(f) / float(_page_frames))), _pages.size() - 1)
-	return _pages[page]
+	return _pages[mini(int(floor(float(f) / float(_page_frames))), _pages.size() - 1)]
 
 
 func frame_src_rect(frame: int) -> Rect2:
 	if not _pages_tried:
 		_ensure_pages()
-	if _pages.is_empty():
-		return Rect2(frame * width, 0.0, width, height)
 	var f: int = _wrap_frame(frame)
-	var page: int = mini(int(floor(float(f) / float(_page_frames))), _pages.size() - 1)
-	return Rect2((f - page * _page_frames) * width, 0.0, width, height)
+	if _pages.is_empty():
+		var x: float = float(f * width)
+		var tex: Texture2D = texture()
+		if tex != null and tex.get_width() > 0 and tex.get_width() < width * frames:
+			# 设备纹理被截断时不要越界取样（越界会被环绕成撕裂画面）。
+			x = minf(x, float(maxi(0, tex.get_width() - width)))
+		return Rect2(x, 0.0, width, height)
+	var local: int = f % _page_frames
+	var col: int = local % _page_cols
+	var row: int = int(floor(float(local) / float(_page_cols)))
+	return Rect2(col * width, row * height, width, height)
 
 
 func set_texture(t: Texture2D) -> void:
 	_tex = t
 	_tex_tried = true
 	_pages.clear()
+	_page_cols = 0
 	_page_frames = 0
 	_pages_tried = true
 

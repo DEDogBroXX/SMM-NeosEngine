@@ -18,6 +18,7 @@ const DELETE_TEX: Texture2D = preload("res://ui/assets/coursebot/delete.svg")
 const USER_TEX: Texture2D = preload("res://ui/assets/coursebot/user.svg")
 const TAG_TEX: Texture2D = preload("res://ui/assets/coursebot/tag.svg")
 const CLEAR_TEX: Texture2D = preload("res://ui/assets/coursebot/clear_condition.svg")
+const IMPORT_TEX: Texture2D = preload("res://ui/assets/coursebot/import.svg")
 const MAIN_MENU_SCENE: PackedScene = preload("res://ui/hd/screens/hd_main_menu.tscn")
 
 const GRID_COLUMNS: int = 3
@@ -39,6 +40,7 @@ var _confirmation: ConfirmationDialog
 var _active_tab: String = "local"
 var _names: Array[String] = []
 var _metadata_cache: Dictionary[String, Dictionary] = {}
+var _summary_cache: Dictionary = {}
 var _selected_index: int = -1
 var _selected_file: String = ""
 var _pending_delete: String = ""
@@ -56,6 +58,9 @@ var _window_frame: HdNinePatch
 var _window_bg: TextureRect
 var _tab_local_btn: Button
 var _tab_downloaded_btn: Button
+var _import_btn: HdCoursebotActionButton
+var _notice_label: Label
+var _notice_timer: Timer
 var _tab_local_style: StyleBoxFlat
 var _tab_downloaded_style: StyleBoxFlat
 var _grid_view: Control
@@ -202,6 +207,27 @@ func _build_coursebot_ui() -> void:
 		TAB_INACTIVE_FG, _on_downloaded_tab_pressed)
 	_stage.add_child(_tab_downloaded_btn)
 	_apply_tab_styles()
+
+	_import_btn = HdCoursebotActionButton.new()
+	_import_btn.name = "ImportButton"
+	_import_btn.icon_texture = IMPORT_TEX
+	_import_btn.pressed.connect(_open_import_dialog)
+	_stage.add_child(_import_btn)
+
+	_notice_label = Label.new()
+	_notice_label.name = "ImportNotice"
+	_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_notice_label.add_theme_color_override("font_color", Color.WHITE)
+	_notice_label.hide()
+	_stage.add_child(_notice_label)
+
+	_notice_timer = Timer.new()
+	_notice_timer.name = "ImportNoticeTimer"
+	_notice_timer.one_shot = true
+	_notice_timer.timeout.connect(_notice_label.hide)
+	add_child(_notice_timer)
 
 	_build_grid_view()
 	_build_detail_view()
@@ -432,7 +458,19 @@ func refresh() -> void:
 	_empty_label.position = (_grid_view.size - _empty_label.size) * 0.5
 
 
-func _read_card_summary(filename: String) -> Dictionary:
+func _read_card_summary(filename: String, force: bool = false) -> Dictionary:
+	var path: String = _directory().path_join(filename)
+	var key: String = "%s|%d" % [path, FileAccess.get_modified_time(path)]
+	if not force and _summary_cache.has(key):
+		return (_summary_cache[key] as Dictionary).duplicate()
+	var summary: Dictionary = _compute_card_summary(filename)
+	if _summary_cache.size() >= 512:
+		_summary_cache.clear()
+	_summary_cache[key] = summary
+	return summary.duplicate()
+
+
+func _compute_card_summary(filename: String) -> Dictionary:
 	var result: LevelCodecV1.Result = LevelFiles.read(_directory(), filename, G.editor.drez)
 	if not result.succeeded():
 		return {
@@ -594,6 +632,7 @@ func _refresh_locale() -> void:
 	_play.text = Locale.tr_key(&"browser.play")
 	_upload.text = Locale.tr_key(&"browser.upload")
 	_delete.text = Locale.tr_key(&"browser.delete")
+	_import_btn.text = Locale.tr_key(&"level_import.button")
 
 	var readonly_tag: String = ".swe · %s" % Locale.tr_key(&"browser.read_only")
 	for index: int in _names.size():
@@ -655,8 +694,47 @@ func _open_upload_modal() -> void:
 
 func _on_upload_completed(filename: String, _course_id: String) -> void:
 	if filename == _selected_file and _selected_index >= 0:
-		_metadata_cache[filename] = _read_card_summary(filename)
+		_metadata_cache[filename] = _read_card_summary(filename, true)
 		_select(_selected_index)
+
+
+func _open_import_dialog() -> void:
+	if not LevelImport.can_choose_file():
+		_show_notice(Locale.tr_key(&"level_import.error") % Locale.tr_key(&"level_import.choose"), false)
+		return
+	GM.audio_play_sound(A.snd_aceptar, 0.0, false)
+	LevelImport.choose_file(_on_import_file_chosen)
+
+
+func _on_import_file_chosen(path: String) -> void:
+	if path.is_empty():
+		return
+	var result: Dictionary = LevelImport.import_file(path, _directory(), G.editor.drez)
+	if not bool(result.get("ok", false)):
+		_show_notice(Locale.tr_key(&"level_import.error") % String(result.get("error", "")), false)
+		return
+	if _active_tab != "local":
+		_active_tab = "local"
+		_apply_tab_styles()
+	refresh()
+	var filename: String = String(result.get("filename", ""))
+	var idx: int = _names.find(filename)
+	if idx >= 0:
+		_files.select(idx)
+		_select(idx)
+	_show_notice(Locale.tr_key(&"level_import.success") % String(result.get("title", "")), true)
+
+
+func _show_notice(message: String, ok: bool) -> void:
+	_notice_label.text = message
+	var background: Color = Color("#2f7d57") if ok else Color("#b2433c")
+	_notice_label.add_theme_stylebox_override(
+		"normal", HdUiFonts.capsule_style(Color(background.r, background.g, background.b, 0.95), 12, 16.0, 6.0)
+	)
+	_notice_label.add_theme_font_override("font", HdUiFonts.for_locale())
+	_notice_label.show()
+	_layout_ui()
+	_notice_timer.start(2.6)
 
 
 func _open(editing: bool) -> void:
@@ -811,14 +889,19 @@ func _layout_ui() -> void:
 	_window_bg.size = inner_size
 
 	var tab_h: float = 50.0 * s
-	var tab_w: float = inner_size.x * 0.5
+	var import_w: float = 168.0 * s
+	var tab_gap: float = 6.0 * s
+	var tab_w: float = (inner_size.x - import_w - tab_gap) * 0.5
 	var tab_font: int = maxi(12, int(round(20.0 * s)))
 	_tab_local_btn.position = inner_pos
 	_tab_local_btn.size = Vector2(tab_w, tab_h)
 	_tab_local_btn.add_theme_font_size_override("font_size", tab_font)
-	_tab_downloaded_btn.position = Vector2(inner_pos.x + tab_w, inner_pos.y)
+	_tab_downloaded_btn.position = Vector2(inner_pos.x + tab_w + tab_gap, inner_pos.y)
 	_tab_downloaded_btn.size = Vector2(tab_w, tab_h)
 	_tab_downloaded_btn.add_theme_font_size_override("font_size", tab_font)
+	_import_btn.ui_scale = s
+	_import_btn.position = Vector2(inner_pos.x + inner_size.x - import_w, inner_pos.y)
+	_import_btn.size = Vector2(import_w, tab_h)
 
 	var content_pos: Vector2 = Vector2(inner_pos.x, inner_pos.y + tab_h)
 	var content_size: Vector2 = Vector2(inner_size.x, inner_size.y - tab_h)
@@ -836,6 +919,14 @@ func _layout_ui() -> void:
 	_empty_label.add_theme_font_size_override("font_size", maxi(13, int(round(20.0 * s))))
 	_empty_label.reset_size()
 	_empty_label.position = (_grid_view.size - _empty_label.size) * 0.5
+
+	_notice_label.add_theme_font_size_override("font_size", maxi(13, int(round(18.0 * s))))
+	if _notice_label.visible:
+		_notice_label.reset_size()
+		_notice_label.position = Vector2(
+			content_pos.x + (content_size.x - _notice_label.size.x) * 0.5,
+			content_pos.y + content_size.y - _notice_label.size.y - 15.0 * s
+		)
 
 	_detail_view.position = content_pos
 	_detail_view.size = content_size
