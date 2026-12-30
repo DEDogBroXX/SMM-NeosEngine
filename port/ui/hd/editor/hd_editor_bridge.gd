@@ -139,6 +139,9 @@ static func set_game_style(style_index: int) -> void:
 		if mgr != null:
 			mgr.alarm[0] = -1.0
 			mgr.expand_open = 0.0
+		var open_panel: GMObject = wheel_panel()
+		if open_panel != null:
+			EditorPalettePages.show_page(int(open_panel.value))
 	)
 
 

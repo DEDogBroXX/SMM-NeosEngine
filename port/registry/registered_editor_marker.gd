@@ -18,6 +18,8 @@ func _draw_editor_sprite() -> void:
 	if definition == null:
 		draw_default_preview()
 	else:
+		if definition.editor_sprite >= 0 and sprite_index != definition.editor_sprite:
+			sprite_index = definition.editor_sprite
 		definition.draw_editor_preview(self)
 
 

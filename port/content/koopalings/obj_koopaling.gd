@@ -31,7 +31,11 @@ func _on_spawn() -> void:
 	turns_at_ledges = false
 	image_speed = 0.0
 	image_index = 0.0
-	if play_sprite_id >= 0 and GM.sprite_exists(play_sprite_id):
+	var active_style: String = KoopalingEntities.current_style()
+	var styled_sprite: int = KoopalingEntities.play_sprite_for(active_style, koopaling_key)
+	if styled_sprite >= 0 and GM.sprite_exists(styled_sprite):
+		sprite_index = styled_sprite
+	elif play_sprite_id >= 0 and GM.sprite_exists(play_sprite_id):
 		sprite_index = play_sprite_id
 	var idx: int = clampi(variant_id, 0, KOOPALING_NAMES.size() - 1)
 	koopaling_name = KOOPALING_NAMES[idx]

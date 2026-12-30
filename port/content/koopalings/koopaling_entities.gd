@@ -22,10 +22,44 @@ const TITLE_SUFFIX: Dictionary = {
 }
 
 
+static var _play_sprites: Dictionary = {}
+
+
 static func entity_id(style: String, key: String) -> StringName:
 	if style == "nsmbu":
 		return StringName("smmne:koopaling_" + key)
 	return StringName("smmne:koopaling_%s_%s" % [style, key])
+
+
+static func style_for_apariencia(apariencia: int) -> String:
+	match apariencia:
+		1:
+			return "smb3"
+		2:
+			return "smw"
+		3:
+			return "nsmbu"
+		_:
+			return "smb"
+
+
+static func current_style() -> String:
+	return style_for_apariencia(int(G.level.game_style))
+
+
+static func play_sprite_for(style: String, key: String) -> int:
+	return int(_play_sprites.get("%s:%s" % [style, key], -1))
+
+
+static func resolve(definition: EntityDef) -> EntityDef:
+	if definition == null or not (definition is KoopalingDef):
+		return definition
+	var kd: KoopalingDef = definition as KoopalingDef
+	var style: String = current_style()
+	if kd.style_tag == style:
+		return definition
+	var other: EntityDef = EntityRegistry.by_id(entity_id(style, kd.koopaling_key))
+	return other if other != null else definition
 
 
 static func register_all() -> void:
@@ -53,6 +87,7 @@ static func register_all() -> void:
 			if icon < 0 or play_sprite < 0:
 				push_warning("Koopaling sprite could not be registered: %s %s" % [style, key])
 				continue
+			_play_sprites["%s:%s" % [style, key]] = play_sprite
 			var definition: KoopalingDef = KoopalingDef.new(entry, style, icon, play_sprite)
 			var status: Error = EntityRegistry.register(definition)
 			if status != OK:

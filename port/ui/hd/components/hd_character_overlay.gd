@@ -41,12 +41,26 @@ func current_pose() -> String:
 	return _pose
 
 
+func _find_player() -> GMObject:
+	var fallback: GMObject = null
+	for obj_id: int in [A.obj_marioU, A.obj_mario]:
+		for inst: GMObject in GM.with_list(obj_id):
+			if not (inst is PlayerBase):
+				continue
+			var player: PlayerBase = inst as PlayerBase
+			if player._destroyed or not player._active:
+				continue
+			if player.player_slot == 0:
+				return player
+			if fallback == null:
+				fallback = player
+	return fallback
+
+
 func _process(delta: float) -> void:
 	var room_ok: bool = GM.room == A.rm_guardabot_play or GM.room == A.rm_template
 	var headless: bool = DisplayServer.get_name() == "headless"
-	var player: GMObject = null
-	if room_ok and GM.instance_exists(A.obj_mario):
-		player = GM.instance_find(A.obj_mario, 0)
+	var player: GMObject = _find_player() if room_ok else null
 	var character_id: int = 0
 	var profile_ok: bool = false
 	if player != null:

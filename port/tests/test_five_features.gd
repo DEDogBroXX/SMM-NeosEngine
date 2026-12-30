@@ -53,6 +53,15 @@ func _test_koopalings() -> void:
 		_check(int(smb_larry.get("play_sprite_id")) >= 0, "SMB Larry uses the official in-game sprite")
 		GM.tick()
 		_check(not bool(smb_larry.get("_destroyed")), "SMB Larry survives one physics tick")
+	var original_style: float = G.apariencia
+	G.apariencia = Scr.SMB3
+	var styled: GMObject = EntityRegistry.spawn_for_play(
+		KoopalingEntities.entity_id("smb", "larry"), Vector2(160.0, 180.0), {}
+	)
+	if _check(styled != null, "SMB Larry spawns in an SMB3 level"):
+		_check(GM.sprite_get_name(styled.sprite_index) == "smmne:koopaling_play_smb3_larry",
+			"Placed Koopaling follows the current level style")
+	G.apariencia = original_style
 	for key: String in KOOPALING_KEYS:
 		var id: StringName = StringName("smmne:koopaling_" + key)
 		var definition: EntityDef = EntityRegistry.by_id(id)
@@ -160,6 +169,15 @@ func _test_character_overlay() -> void:
 	_check(not overlay.is_overlay_active(), "Overlay stays inactive outside HD play scenes")
 	overlay.queue_free()
 	await get_tree().process_frame
+	var original_style: float = G.apariencia
+	G.apariencia = Scr.NSMBU
+	var u_player: PlayerBase = PlayerRegistry.spawn_player(192.0, 108.0, 0, 2.0)
+	_check(u_player != null and u_player.object_index == A.obj_marioU, "U style spawns the obj_marioU player")
+	if mounted != null and u_player != null:
+		_check(mounted._find_player() == u_player, "Overlay locates the U style player")
+	if u_player != null:
+		u_player.instance_destroy()
+	G.apariencia = original_style
 
 
 func _test_endurance() -> void:
@@ -198,21 +216,19 @@ func _test_endurance() -> void:
 func _test_koopaling_wheel() -> void:
 	var start: int = EditorPalettePages.header_start_page(2)
 	var enemy_end: int = EditorPalettePages.header_start_page(3)
-	var style_pages: int = KoopalingEntities.STYLES.size()
-	_check(EditorPalettePages.total_pages() == 18, "Four Koopaling styles take four wheel pages")
-	for offset: int in style_pages:
-		var page: int = start + 6 + offset
-		_check(page < enemy_end, "Koopaling style page %d stays in enemies" % page)
-		_check(EditorPalettePages.header_for_page(page) == 2, "Koopaling style page %d maps to enemies" % page)
-		var wheel_page: EditorPalettePages.Page = EditorPalettePages._pages()[page - 1]
-		var style: String = KoopalingEntities.STYLES[offset]
-		_check(wheel_page.koopaling_style == style, "Page %d carries the %s style" % [page, style])
-		_check(wheel_page.entities.size() == KOOPALING_KEYS.size(), "%s style page has seven entries" % style)
-		for key: String in KOOPALING_KEYS:
-			var expected: StringName = KoopalingEntities.entity_id(style, key)
-			var found: bool = false
-			for definition: EntityDef in wheel_page.entities:
-				if definition.id == expected:
-					found = true
-					break
-			_check(found, "%s %s appears on its own style page" % [style, key])
+	_check(EditorPalettePages.total_pages() == 15, "One dynamic Koopaling page keeps 15 wheel pages")
+	_check(enemy_end == start + 7, "Enemies header holds six legacy pages plus koopalings")
+	var page_index: int = enemy_end - 1
+	var wheel_page: EditorPalettePages.Page = EditorPalettePages._pages()[page_index - 1]
+	_check(wheel_page.koopaling_page, "Last enemies page is the Koopaling page")
+	_check(wheel_page.entities.size() == KOOPALING_KEYS.size(), "Koopaling page has seven entries")
+	var style: String = KoopalingEntities.current_style()
+	for key: String in KOOPALING_KEYS:
+		var expected: StringName = KoopalingEntities.entity_id(style, key)
+		var found: bool = false
+		for definition: EntityDef in wheel_page.entities:
+			var resolved: EntityDef = KoopalingEntities.resolve(definition)
+			if resolved != null and resolved.id == expected:
+				found = true
+				break
+		_check(found, "%s appears on the Koopaling page in the current style" % key)
