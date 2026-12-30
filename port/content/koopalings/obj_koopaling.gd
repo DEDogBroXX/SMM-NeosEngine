@@ -12,6 +12,9 @@ const HURT_INVULNERABLE_TICKS: int = 50
 
 var variant_id: int = 0
 var koopaling_name: String = "Larry"
+var style_tag: String = "nsmbu"
+var koopaling_key: String = "larry"
+var play_sprite_id: int = -1
 var hits_taken: int = 0
 var max_hits: int = MAX_HITS
 var invulnerable_ticks: int = 0
@@ -26,8 +29,10 @@ func _on_spawn() -> void:
 	stomp = 0.0
 	gravity = 0.35
 	turns_at_ledges = false
-	image_speed = 0.16
+	image_speed = 0.0
 	image_index = 0.0
+	if play_sprite_id >= 0 and GM.sprite_exists(play_sprite_id):
+		sprite_index = play_sprite_id
 	var idx: int = clampi(variant_id, 0, KOOPALING_NAMES.size() - 1)
 	koopaling_name = KOOPALING_NAMES[idx]
 	hits_taken = 0
@@ -74,7 +79,6 @@ func face_toward(mario: GMObject) -> void:
 
 func cast_wand_blast() -> void:
 	cast_count += 1
-	image_index = 3.0
 	var direction: float = -1.0 if image_xscale < 0.0 else 1.0
 	var blast: GMObject = GM.instance_create(x + direction * 12.0, y - 22.0, A.obj_NSMBU_bowserjr_fire)
 	if blast != null:

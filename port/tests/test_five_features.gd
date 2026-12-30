@@ -26,6 +26,7 @@ func _ready() -> void:
 	GM.game_start(A.rm_logo)
 	GM.tick()
 	_test_koopalings()
+	_test_koopaling_wheel()
 	_test_hd_character_art()
 	await _test_smm1_style()
 	await _test_character_overlay()
@@ -37,6 +38,21 @@ func _ready() -> void:
 
 
 func _test_koopalings() -> void:
+	for style: String in KoopalingEntities.STYLES:
+		for key: String in KOOPALING_KEYS:
+			var id: StringName = KoopalingEntities.entity_id(style, key)
+			var definition: EntityDef = EntityRegistry.by_id(id)
+			if _check(definition != null, "Koopaling %s %s is registered" % [style, key]):
+				_check(definition.category == EntityDef.Category.BOSSES, "%s %s is a boss" % [style, key])
+				_check(definition.editor_sprite >= 0, "%s %s has an official icon" % [style, key])
+	var smb_larry: GMObject = EntityRegistry.spawn_for_play(
+		KoopalingEntities.entity_id("smb", "larry"), Vector2(190.0, 180.0), {}
+	)
+	if _check(smb_larry != null, "SMB Larry spawns through the play registry"):
+		_check(String(smb_larry.get("style_tag")) == "smb", "SMB Larry keeps its style tag")
+		_check(int(smb_larry.get("play_sprite_id")) >= 0, "SMB Larry uses the official in-game sprite")
+		GM.tick()
+		_check(not bool(smb_larry.get("_destroyed")), "SMB Larry survives one physics tick")
 	for key: String in KOOPALING_KEYS:
 		var id: StringName = StringName("smmne:koopaling_" + key)
 		var definition: EntityDef = EntityRegistry.by_id(id)
@@ -71,9 +87,10 @@ func _test_koopalings() -> void:
 
 
 func _test_hd_character_art() -> void:
-	_check(not HdCharacterArt.is_hd_character(0), "Mario keeps the pixel sprite")
-	for id: int in [HdCharacterArt.LUIGI, HdCharacterArt.TOAD, HdCharacterArt.TOADETTE]:
+	for id: int in [HdCharacterArt.MARIO, HdCharacterArt.LUIGI, HdCharacterArt.TOAD, HdCharacterArt.TOADETTE]:
 		_check(HdCharacterArt.is_hd_character(id), "Character %d uses HD art" % id)
+		_check(HdCharacterArt.texture_for(id) != null, "Character %d has official HD artwork" % id)
+	_check(HdCharacterArt.character_name(HdCharacterArt.MARIO) == "Mario", "Mario name")
 	_check(HdCharacterArt.character_name(HdCharacterArt.LUIGI) == "Luigi", "Luigi name")
 	_check(HdCharacterArt.character_name(HdCharacterArt.TOAD) == "Toad", "Toad name")
 	_check(HdCharacterArt.character_name(HdCharacterArt.TOADETTE) == "Toadette", "Toadette name")
@@ -176,3 +193,26 @@ func _test_endurance() -> void:
 	_check(result != null and not result.visible, "Result panel hides")
 	hud.queue_free()
 	await get_tree().process_frame
+
+
+func _test_koopaling_wheel() -> void:
+	var start: int = EditorPalettePages.header_start_page(2)
+	var enemy_end: int = EditorPalettePages.header_start_page(3)
+	var style_pages: int = KoopalingEntities.STYLES.size()
+	_check(EditorPalettePages.total_pages() == 18, "Four Koopaling styles take four wheel pages")
+	for offset: int in style_pages:
+		var page: int = start + 6 + offset
+		_check(page < enemy_end, "Koopaling style page %d stays in enemies" % page)
+		_check(EditorPalettePages.header_for_page(page) == 2, "Koopaling style page %d maps to enemies" % page)
+		var wheel_page: EditorPalettePages.Page = EditorPalettePages._pages()[page - 1]
+		var style: String = KoopalingEntities.STYLES[offset]
+		_check(wheel_page.koopaling_style == style, "Page %d carries the %s style" % [page, style])
+		_check(wheel_page.entities.size() == KOOPALING_KEYS.size(), "%s style page has seven entries" % style)
+		for key: String in KOOPALING_KEYS:
+			var expected: StringName = KoopalingEntities.entity_id(style, key)
+			var found: bool = false
+			for definition: EntityDef in wheel_page.entities:
+				if definition.id == expected:
+					found = true
+					break
+			_check(found, "%s %s appears on its own style page" % [style, key])

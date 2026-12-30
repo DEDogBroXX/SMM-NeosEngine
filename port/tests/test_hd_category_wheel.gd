@@ -127,11 +127,23 @@ func _test_registered_entity_and_placement() -> void:
 	_tick(5)
 	await _sync_frames()
 	var next_btn: BaseButton = wheel.find_child("NextPageButton", true, false) as BaseButton
-	var target_pages: int = EditorPalettePages.header_start_page(3) - EditorPalettePages.header_start_page(2) - 1
-	for _i: int in target_pages:
-		next_btn.pressed.emit()
-		_tick(5)
-		await _sync_frames()
+	var target_page: int = -1
+	var pages: Array = EditorPalettePages._pages()
+	for index: int in pages.size():
+		var page: EditorPalettePages.Page = pages[index] as EditorPalettePages.Page
+		for definition: EntityDef in page.entities:
+			if definition.id == Canary.ID:
+				target_page = index + 1
+				break
+		if target_page > 0:
+			break
+	_check(target_page > 0, "Registered Canary has a dynamic palette page")
+	if target_page > 0:
+		var current_page: int = int(HdEditorBridge.wheel_panel().value)
+		for _i: int in maxi(0, target_page - current_page):
+			next_btn.pressed.emit()
+			_tick(5)
+			await _sync_frames()
 
 	var ring: TextureRect = wheel.find_child("WheelRing", true, false) as TextureRect
 	_check(ring.texture == HdCategoryWheel.RING_8_TEX, "Registered entity dynamic page uses 8-slot ring")

@@ -47,10 +47,18 @@ func _place_from_wheel() -> RegisteredEditorMarker:
 	GM.instance_find(A.obj_expand, 0)._mouse_4()
 	_tick(15)
 	GM.instance_find(A.obj_btn_header_3, 0)._mouse_4()
-	for page: int in range(EditorPalettePages.header_start_page(2), EditorPalettePages.header_start_page(3) - 1):
-		GM.instance_find(A.obj_next_before, 1)._mouse_4()
-	var card: GMObject = GM.instance_find(A.obj_card_circle, 0)
-	if not _check(card != null and card.custom_entity_id == Canary.ID, "The canary appears in the enemy wheel."):
+	var card: GMObject = null
+	for page: int in range(EditorPalettePages.header_start_page(2), EditorPalettePages.header_start_page(3)):
+		if page > EditorPalettePages.header_start_page(2):
+			GM.instance_find(A.obj_next_before, 1)._mouse_4()
+		for candidate: int in GM.instance_number(A.obj_card_circle):
+			var found: GMObject = GM.instance_find(A.obj_card_circle, candidate)
+			if found != null and found.custom_entity_id == Canary.ID:
+				card = found
+				break
+		if card != null:
+			break
+	if not _check(card != null, "The canary appears in the enemy wheel."):
 		return null
 	card._mouse_4()
 	_tick(20)

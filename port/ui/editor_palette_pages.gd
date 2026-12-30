@@ -16,6 +16,14 @@ const SLOT_MASKS: Array[int] = [
 	A.spr_circle_mask_1, A.spr_circle_mask_2, A.spr_circle_mask_3, A.spr_circle_mask_4,
 	A.spr_circle_mask_5, A.spr_circle_mask_6, A.spr_circle_mask_7, A.spr_circle_mask_8,
 ]
+const KOOPALING_SLOT_OFFSETS: Array[Vector2] = [
+	Vector2(-11, -67), Vector2(27, -49), Vector2(37, -7), Vector2(10, 26),
+	Vector2(-32, 26), Vector2(-59, -7), Vector2(-49, -49),
+]
+const KOOPALING_SLOT_MASKS: Array[int] = [
+	A.spr_circle_mask_1, A.spr_circle_mask_2, A.spr_circle_mask_3, A.spr_circle_mask_4,
+	A.spr_circle_mask_5, A.spr_circle_mask_6, A.spr_circle_mask_7,
+]
 const HEADER_CATEGORIES: Array[Array] = [
 	[EntityDef.Category.TERRAIN, EntityDef.Category.BLOCKS],
 	[EntityDef.Category.ITEMS],
@@ -29,6 +37,7 @@ const ICON_CENTER: Vector2 = Vector2(11, 17)
 class Page:
 	var header: int
 	var legacy_event: int = -1
+	var koopaling_style: String = ""
 	var entities: Array[EntityDef] = []
 
 	func _init(category_header: int) -> void:
@@ -136,9 +145,22 @@ static func _pages() -> Array[Page]:
 			pages.append(page)
 			legacy_event += 1
 		var custom_page: Page = null
+		var style_pages: Dictionary = {}
 		for category: EntityDef.Category in HEADER_CATEGORIES[header]:
 			for definition: EntityDef in EntityRegistry.by_category(category):
 				if not definition.legacy_editor_object.is_empty():
+					continue
+				var koopaling_style: String = ""
+				if definition is KoopalingEntities.KoopalingDef:
+					koopaling_style = (definition as KoopalingEntities.KoopalingDef).style_tag
+				if not koopaling_style.is_empty():
+					if not style_pages.has(koopaling_style):
+						var style_page: Page = Page.new(header)
+						style_page.koopaling_style = koopaling_style
+						pages.append(style_page)
+						style_pages[koopaling_style] = style_page
+					(style_pages[koopaling_style] as Page).entities.append(definition)
+					custom_page = null
 					continue
 				if custom_page == null or custom_page.entities.size() == SLOT_OFFSETS.size():
 					custom_page = Page.new(header)
@@ -157,9 +179,13 @@ static func _populate_registered(wheel: Circle, page: Page) -> void:
 	for slot: int in page.entities.size():
 		var definition: EntityDef = page.entities[slot]
 		var position: Vector2 = Vector2(wheel.x, wheel.y) + SLOT_OFFSETS[slot]
+		var mask: int = SLOT_MASKS[slot]
+		if not page.koopaling_style.is_empty():
+			position = Vector2(wheel.x, wheel.y) + KOOPALING_SLOT_OFFSETS[slot]
+			mask = KOOPALING_SLOT_MASKS[slot]
 		var card: WheelCard = GM.instance_create(position.x, position.y, A.obj_card_circle) as WheelCard
 		card.value = float(slot)
-		card.mask_index = SLOT_MASKS[slot]
+		card.mask_index = mask
 		card.obj = EntityRegistry.editor_marker_object_id()
 		card.custom_entity_id = definition.id
 		card.custom_sprite = preview_sprite(definition)
