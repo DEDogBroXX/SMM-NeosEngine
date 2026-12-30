@@ -9,6 +9,7 @@ signal host_course_multiplayer(document: Dictionary, title: String, course_id: S
 signal create_multiplayer_room(mode: String, max_players: int)
 signal join_multiplayer_room(address: String, port: int, room_code: String)
 signal settings_requested
+signal start_endless_requested(difficulty: String)
 
 const MENU_TEX: Texture2D = preload("res://ui/assets/common/btn_menu.svg")
 const BACK_TEX: Texture2D = preload("res://ui/assets/course_world/btn_world_back.svg")
@@ -223,6 +224,9 @@ func _build_ui() -> void:
 	)
 	_sub_views.join_multiplayer_room.connect(
 		func(addr: String, port: int, code: String) -> void: join_multiplayer_room.emit(addr, port, code)
+	)
+	_sub_views.start_endless_requested.connect(
+		func(diff: String) -> void: start_endless_requested.emit(diff)
 	)
 	_sub_views.connection_state_changed.connect(_update_server_status_pill)
 	_sub_views.status_notice.connect(_show_toast)

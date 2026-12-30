@@ -707,7 +707,7 @@ func _finish_classic_step() -> void:
 				isduckhold = 0.0
 			elif isduck == 1.0 and holding == 2.0 and noisy == 0.0 and G.apariencia == Scr.SMW:
 				isduckhold = 1.0
-		if input_pressed(InputAction.RUN_GRAB) and GM.instance_exists(A.obj_levelmanager) and (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).barrier == 0.0:
+		if input_pressed(InputAction.RUN_GRAB) and GM.instance_exists(A.obj_levelmanager) and float(GM.instance_prop(A.obj_levelmanager, &"barrier", 0.0)) == 0.0:
 			alarm[10] = 1.0
 	else:
 		isduck = 0.0
@@ -877,7 +877,7 @@ func _finish_nsmbu_step() -> void:
 				image_speed = 0.0
 				image_index = 19.0
 				isduck = 0.0
-		if input_pressed(InputAction.RUN_GRAB) and GM.instance_exists(A.obj_levelmanager) and (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).barrier == 0.0:
+		if input_pressed(InputAction.RUN_GRAB) and GM.instance_exists(A.obj_levelmanager) and float(GM.instance_prop(A.obj_levelmanager, &"barrier", 0.0)) == 0.0:
 			alarm[10] = 1.0
 	else:
 		isduck = 0.0
@@ -4542,9 +4542,18 @@ func _gm_draw() -> void:
 		sprite_index, image_index, Vector2(draw_x, draw_y) - origin, Vector2(scale_x, scale_y)
 	)
 	var nsmbu_tinted: bool = false
-	if _controller_profile() == ControllerProfile.NSMBU:
-		nsmbu_tinted = NsmbuCharacterVisuals.apply_character_tint(int(player_state.character))
-	GM.draw_sprite_ext(sprite_index, image_index, draw_x, draw_y, scale_x, scale_y, 0.0, GM.c_white, image_alpha)
+	var nsmbu_skin: bool = G.apariencia == Scr.NSMBU
+	var character_id: int = int(G.jugador)
+	var hd_hidden: bool = (
+		nsmbu_skin
+		and HdCharacterOverlay.overlay_active
+		and HdCharacterOverlay.overlay_slot == player_slot
+		and HdCharacterArt.is_hd_character(character_id)
+	)
+	if not hd_hidden:
+		if nsmbu_skin:
+			nsmbu_tinted = NsmbuCharacterVisuals.apply_character_tint(character_id)
+		GM.draw_sprite_ext(sprite_index, image_index, draw_x, draw_y, scale_x, scale_y, 0.0, GM.c_white, image_alpha)
 	if nsmbu_tinted:
 		GM.reset_palette_tint()
 	var star_inst: GMObject = _owned_star()

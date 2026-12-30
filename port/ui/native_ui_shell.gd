@@ -159,7 +159,12 @@ func start_clear_check_play(filename: String) -> bool:
 	return true
 
 func on_local_course_cleared() -> void:
-	if _clear_check_filename.is_empty() or GM.room != A.rm_guardabot_play:
+	if GM.room != A.rm_guardabot_play:
+		return
+	if EnduranceRun.is_playing():
+		EnduranceRun.notify_course_cleared()
+		return
+	if _clear_check_filename.is_empty():
 		return
 	var err_msg: String = CourseClearCheck.mark_file_cleared(
 		GM._fix_path(G.editor.levels_directory), _clear_check_filename
@@ -257,6 +262,10 @@ func show_course_world(initial_section: String = "hub") -> bool:
 				mp_controller.join_room_from_course_world(addr, port, code, "multiplayer")
 	)
 	panel.settings_requested.connect(show_settings)
+	panel.start_endless_requested.connect(func(diff: String) -> void:
+		close_panels()
+		EnduranceRun.start_run(diff)
+	)
 	_panel = panel
 	_mount(panel)
 	return true
@@ -339,6 +348,7 @@ func _mount(panel: NativePanel) -> void:
 	_shade.show()
 	_touch.hide()
 	_safe.add_child(panel)
+	HdSmm1Style.attach(panel)
 	_fit_panel(panel)
 
 func _remove(panel: NativePanel) -> void:

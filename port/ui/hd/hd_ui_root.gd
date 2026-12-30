@@ -12,6 +12,7 @@ var _overlay: Control
 var _overlay_room: int = -1
 var _mp_overlay: Control
 var _cursor_overlay: HdCursorOverlay
+var _character_overlay: HdCharacterOverlay
 
 @onready var _root: Control = $Root
 @onready var _safe_area: Control = $Root/SafeArea
@@ -26,6 +27,9 @@ func _ready() -> void:
 	_cursor_overlay = HdCursorOverlay.new()
 	_cursor_overlay.name = "HdCursorOverlay"
 	add_child(_cursor_overlay)
+	_character_overlay = HdCharacterOverlay.new()
+	_character_overlay.name = "HdCharacterOverlay"
+	add_child(_character_overlay)
 
 
 ## Register a Control scene, or pass null to remove its registration.
@@ -61,6 +65,7 @@ func sync_room(room: int, enabled: bool) -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_safe_area.add_child(_overlay)
+	HdSmm1Style.attach(_overlay)
 	if is_instance_valid(_mp_overlay) and _mp_overlay.get_parent() == _safe_area:
 		_safe_area.move_child(_mp_overlay, _safe_area.get_child_count() - 1)
 

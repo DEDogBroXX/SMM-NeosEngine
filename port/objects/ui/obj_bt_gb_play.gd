@@ -50,7 +50,7 @@ func _gm_draw() -> void:
 
 # from objects/obj_bt_gb_play/Mouse_4.gml
 func _mouse_4() -> void:
-	if G.levelguardabot != "" and press == 1.0 and image_index == 0.0 and GM.instance_find(A.obj_guardabot, 0).get("active") == 1.0:
+	if G.levelguardabot != "" and press == 1.0 and image_index == 0.0 and GM.instance_prop(A.obj_guardabot, &"active", 0.0) == 1.0:
 		image_index = 1.0
 		c_button = GM.make_colour_rgb(253.0, 203.0, 0.0)
 		GM.audio_stop_sound(A.snd_guardabot)
@@ -60,7 +60,7 @@ func _mouse_4() -> void:
 
 # from objects/obj_bt_gb_play/Mouse_10.gml
 func _mouse_10() -> void:
-	if GM.instance_find(A.obj_guardabot, 0).get("active") == 1.0:
+	if GM.instance_prop(A.obj_guardabot, &"active", 0.0) == 1.0:
 		if effect_hover == 0.0:
 			GM.audio_stop_sound(A.snd_panel_right_move)
 			GM.audio_play_sound(A.snd_panel_right_move, 0.0, false)

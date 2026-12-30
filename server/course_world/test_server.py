@@ -434,6 +434,89 @@ class CourseWorldServerTests(unittest.TestCase):
             ro_server.server_close()
             ro_thread.join(timeout=5.0)
 
+    def test_endurance_challenge_listing_and_leaderboard(self) -> None:
+        status, data = self._request_json("GET", "/api/v1/endurance")
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(len(data["challenges"]), 1)
+        challenge = data["challenges"][0]
+        self.assertEqual(challenge["challenge_id"], "endurance-mario")
+        self.assertEqual(challenge["course_count"], 4)
+        self.assertIsNone(challenge["top_run"])
+
+        status, detail = self._request_json("GET", "/api/v1/endurance/endurance-mario")
+        self.assertEqual(status, 200)
+        self.assertEqual(detail["leaderboard"], [])
+
+        status, first = self._request_json(
+            "POST",
+            "/api/v1/endurance/endurance-mario/runs",
+            {
+                "player_name": "Mario",
+                "cleared": True,
+                "cleared_count": 4,
+                "total_count": 4,
+                "time_ms": 130000,
+                "lives_lost": 2,
+            },
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(first["run"]["rank"], 1)
+        self.assertTrue(first["run"]["cleared"])
+
+        status, second = self._request_json(
+            "POST",
+            "/api/v1/endurance/endurance-mario/runs",
+            {
+                "player_name": "Luigi",
+                "cleared": False,
+                "cleared_count": 3,
+                "total_count": 4,
+                "time_ms": 95000,
+                "lives_lost": 4,
+            },
+        )
+        self.assertEqual(status, 201)
+        self.assertEqual(second["run"]["rank"], 2)
+
+        status, board = self._request_json(
+            "GET", "/api/v1/endurance/endurance-mario/leaderboard?limit=10"
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual([entry["player_name"] for entry in board["entries"]], ["Mario", "Luigi"])
+        self.assertEqual([entry["rank"] for entry in board["entries"]], [1, 2])
+
+        status, listed = self._request_json("GET", "/api/v1/endurance")
+        self.assertEqual(listed["challenges"][0]["top_run"]["player_name"], "Mario")
+        self.assertEqual(listed["challenges"][0]["run_count"], 2)
+
+    def test_endurance_run_validation_and_missing_challenge(self) -> None:
+        invalid_payloads = [
+            {"player_name": "", "cleared_count": 0, "total_count": 4},
+            {"player_name": "Toad", "cleared_count": 5, "total_count": 4},
+            {"player_name": "Toad", "cleared_count": 0, "total_count": 0},
+            {"player_name": "Toad", "cleared_count": 0, "total_count": 4, "time_ms": -10},
+        ]
+        for payload in invalid_payloads:
+            status, data = self._request_json(
+                "POST", "/api/v1/endurance/endurance-mario/runs", payload
+            )
+            self.assertEqual(status, 400)
+            self.assertFalse(data["ok"])
+
+        status, missing = self._request_json("GET", "/api/v1/endurance/endurance-nope")
+        self.assertEqual(status, 404)
+        status, missing_board = self._request_json(
+            "GET", "/api/v1/endurance/endurance-nope/leaderboard"
+        )
+        self.assertEqual(status, 404)
+        status, missing_run = self._request_json(
+            "POST",
+            "/api/v1/endurance/endurance-nope/runs",
+            {"player_name": "Toad", "cleared_count": 0, "total_count": 1},
+        )
+        self.assertEqual(status, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -38,8 +38,8 @@ func _ready() -> void:
 	GM.game_start(A.rm_logo)
 	GM.instance_find(A.obj_persistent, 0).alarm[4] = -1.0
 	G.my1 = "Generic Editor Test"
-	_check(EditorPalettePages.total_pages() == 14, "The built-in wheel has 14 pages.")
-	_check_header_starts([1, 3, 4, 10])
+	_check(EditorPalettePages.total_pages() == 15, "The built-in wheel has 15 pages with the Koopalings.")
+	_check_header_starts([1, 3, 4, 11])
 	_register_definitions()
 	_register_palette_fixtures()
 	_enter_editor("")

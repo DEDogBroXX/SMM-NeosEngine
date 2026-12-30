@@ -168,7 +168,7 @@ func apply_level_document(document: Dictionary, from_local_file: bool = true) ->
 		# Check for items and enemies above the camera
 		var no_instances_above_camera = true
 		for inst in GM.with_list(A.obj_parent_resource):
-			if inst.y < (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).cam_top - 8.0:
+			if inst.y < float(GM.instance_prop(A.obj_levelmanager, &"cam_top", 0.0)) - 8.0:
 				no_instances_above_camera = false
 				break
 		if no_instances_above_camera:
@@ -177,7 +177,7 @@ func apply_level_document(document: Dictionary, from_local_file: bool = true) ->
 		else:
 			for inst in GM.with_list(A.obj_levelmanager):
 				inst.camlock = 0.0
-	if GM.instance_find(A.obj_ground2, 0).y < ((GM.instance_find(A.obj_levelmanager, 0) as LevelManager).cam_top - 8.0) or GM.instance_find(A.obj_ground3, 0).y < ((GM.instance_find(A.obj_levelmanager, 0) as LevelManager).cam_top - 8.0):
+	if float(GM.instance_prop(A.obj_ground2, &"y", 432.0)) < (float(GM.instance_prop(A.obj_levelmanager, &"cam_top", 0.0)) - 8.0) or float(GM.instance_prop(A.obj_ground3, &"y", 432.0)) < (float(GM.instance_prop(A.obj_levelmanager, &"cam_top", 0.0)) - 8.0):
 		for inst in GM.with_list(A.obj_levelmanager):
 			inst.camlock = 0.0
 	if document.get("settings", {}).get("retile_ground") == true:
@@ -301,7 +301,7 @@ func _user_2() -> void:
 	if theme != null:
 		LevelAudio.apply_theme(self, theme, false)
 	for inst in GM.with_list(A.obj_levelmanager):
-		inst.levelmusic_original = (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).levelmusic
+		inst.levelmusic_original = float(GM.instance_prop(A.obj_levelmanager, &"levelmusic", 0.0))
 	if GM.room == A.rm_title:
 		if (G.bg_level != "mountain") and (G.modo_noche == 1.0):
 			for inst in GM.with_list(A.obj_levelmanager):

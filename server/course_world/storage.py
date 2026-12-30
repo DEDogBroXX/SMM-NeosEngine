@@ -12,12 +12,13 @@ import secrets
 import sqlite3
 import threading
 import time
-from typing import Any
+from typing import Any, Sequence
 
 ID_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 VALID_ROOM_MODES = ("versus", "coop")
 VALID_ROOM_STATES = ("lobby", "in_match")
 DEFAULT_ROOM_TTL_SEC = 90.0
+DEFAULT_ENDURANCE_ID = "endurance-mario"
 VALID_STYLES = ("SMB", "SMB3", "SMW", "NSMBU")
 VALID_DIFFICULTIES = ("easy", "normal", "expert", "super_expert")
 VALID_THEMES = (
@@ -42,6 +43,10 @@ _ID_FILTER_RE = re.compile(r"[^0-9A-Za-z]+")
 
 class CourseValidationError(ValueError):
     """Raised when a submitted course document or metadata payload is invalid."""
+
+
+class EnduranceValidationError(CourseValidationError):
+    """Raised when an endurance challenge or run payload is invalid."""
 
 
 class CourseConflictError(ValueError):
@@ -70,6 +75,16 @@ def normalize_id(raw_id: str) -> str:
     if not isinstance(raw_id, str):
         return ""
     return _ID_FILTER_RE.sub("", raw_id).upper()
+
+
+_ENDURANCE_ID_RE = re.compile(r"[^a-z0-9_-]+")
+
+
+def normalize_endurance_id(raw_id: str) -> str:
+    """Normalize an endurance challenge slug to lowercase kebab-case."""
+    if not isinstance(raw_id, str):
+        return ""
+    return _ENDURANCE_ID_RE.sub("-", raw_id.strip().lower()).strip("-")[:48]
 
 
 def format_display_id(normalized_id: str) -> str:
@@ -343,6 +358,30 @@ class CourseWorldStorage:
                     ON rooms (expires_epoch);
                 CREATE INDEX IF NOT EXISTS idx_rooms_mode_state
                     ON rooms (mode, state, expires_epoch);
+
+                CREATE TABLE IF NOT EXISTS endurance_challenges (
+                    challenge_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    course_ids_json TEXT NOT NULL DEFAULT '[]',
+                    created_utc TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS endurance_runs (
+                    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    challenge_id TEXT NOT NULL,
+                    player_name TEXT NOT NULL,
+                    cleared INTEGER NOT NULL DEFAULT 0,
+                    cleared_count INTEGER NOT NULL DEFAULT 0,
+                    total_count INTEGER NOT NULL DEFAULT 0,
+                    time_ms INTEGER NOT NULL DEFAULT 0,
+                    lives_lost INTEGER NOT NULL DEFAULT 0,
+                    created_utc TEXT NOT NULL,
+                    FOREIGN KEY (challenge_id) REFERENCES endurance_challenges (challenge_id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_endurance_runs_rank
+                    ON endurance_runs (challenge_id, cleared_count DESC, time_ms ASC, run_id ASC);
                 """
             )
 
@@ -933,3 +972,211 @@ class CourseWorldStorage:
                     "DELETE FROM rooms WHERE room_code = ?;", (norm_code,)
                 )
             return True
+
+
+    def _endurance_row_to_dict(self, row: sqlite3.Row) -> dict[str, Any]:
+        raw_ids = json.loads(row["course_ids_json"]) if row["course_ids_json"] else []
+        course_ids = [str(item) for item in raw_ids if isinstance(item, str)]
+        return {
+            "challenge_id": row["challenge_id"],
+            "title": row["title"],
+            "description": row["description"],
+            "course_ids": course_ids,
+            "course_count": len(course_ids),
+            "created_utc": row["created_utc"],
+        }
+
+    def ensure_endurance_challenge(self) -> int:
+        """Create the default endurance gauntlet when none exists; returns rows created."""
+        with self._lock:
+            row = self._conn.execute("SELECT COUNT(*) FROM endurance_challenges;").fetchone()
+            if row is not None and int(row[0]) > 0:
+                return 0
+            course_rows = self._conn.execute(
+                "SELECT course_id FROM courses ORDER BY likes DESC, course_id ASC LIMIT 5;"
+            ).fetchall()
+            course_ids = [str(item["course_id"]) for item in course_rows]
+            with self._conn:
+                self._conn.execute(
+                    "INSERT INTO endurance_challenges "
+                    "(challenge_id, title, description, course_ids_json, created_utc) "
+                    "VALUES (?, ?, ?, ?, ?);",
+                    (
+                        DEFAULT_ENDURANCE_ID,
+                        "Mario Endurance Challenge",
+                        "Clear every course in order without running out of lives.",
+                        json.dumps(course_ids),
+                        _utc_now_iso(),
+                    ),
+                )
+            return 1
+
+    def list_endurance_challenges(self) -> list[dict[str, Any]]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM endurance_challenges ORDER BY created_utc ASC, challenge_id ASC;"
+            ).fetchall()
+            challenges: list[dict[str, Any]] = []
+            for row in rows:
+                item = self._endurance_row_to_dict(row)
+                best = self._endurance_best_run(str(row["challenge_id"]))
+                item["top_run"] = best
+                item["run_count"] = self._endurance_run_count(str(row["challenge_id"]))
+                challenges.append(item)
+            return challenges
+
+    def get_endurance_challenge(self, raw_id: str) -> dict[str, Any] | None:
+        norm_id = normalize_endurance_id(raw_id)
+        if not norm_id:
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM endurance_challenges WHERE challenge_id = ?;", (norm_id,)
+            ).fetchone()
+            if row is None:
+                return None
+            item = self._endurance_row_to_dict(row)
+            item["top_run"] = self._endurance_best_run(norm_id)
+            item["run_count"] = self._endurance_run_count(norm_id)
+            return item
+
+    def create_endurance_challenge(
+        self,
+        challenge_id: str,
+        title: str,
+        description: str,
+        course_ids: Sequence[str],
+    ) -> dict[str, Any]:
+        norm_id = normalize_endurance_id(challenge_id)
+        clean_title = str(title).strip()
+        if not norm_id or not clean_title:
+            raise EnduranceValidationError("challenge_id and title are required.")
+        clean_ids = [str(item) for item in course_ids if isinstance(item, str) and item.strip()]
+        if not clean_ids:
+            raise EnduranceValidationError("course_ids must contain at least one course id.")
+        with self._lock:
+            with self._conn:
+                self._conn.execute(
+                    "INSERT OR REPLACE INTO endurance_challenges "
+                    "(challenge_id, title, description, course_ids_json, created_utc) "
+                    "VALUES (?, ?, ?, ?, ?);",
+                    (norm_id, clean_title, str(description), json.dumps(clean_ids), _utc_now_iso()),
+                )
+            row = self._conn.execute(
+                "SELECT * FROM endurance_challenges WHERE challenge_id = ?;", (norm_id,)
+            ).fetchone()
+            assert row is not None
+            item = self._endurance_row_to_dict(row)
+            item["top_run"] = self._endurance_best_run(norm_id)
+            item["run_count"] = self._endurance_run_count(norm_id)
+            return item
+
+    def _endurance_best_run(self, challenge_id: str) -> dict[str, Any] | None:
+        row = self._conn.execute(
+            "SELECT * FROM endurance_runs WHERE challenge_id = ? "
+            "ORDER BY cleared_count DESC, time_ms ASC, run_id ASC LIMIT 1;",
+            (challenge_id,),
+        ).fetchone()
+        return self._endurance_run_to_dict(row, 1) if row is not None else None
+
+    def _endurance_run_count(self, challenge_id: str) -> int:
+        row = self._conn.execute(
+            "SELECT COUNT(*) FROM endurance_runs WHERE challenge_id = ?;", (challenge_id,)
+        ).fetchone()
+        return int(row[0]) if row is not None else 0
+
+    def _endurance_run_to_dict(self, row: sqlite3.Row, rank: int = 0) -> dict[str, Any]:
+        return {
+            "run_id": int(row["run_id"]),
+            "challenge_id": str(row["challenge_id"]),
+            "player_name": str(row["player_name"]),
+            "cleared": bool(row["cleared"]),
+            "cleared_count": int(row["cleared_count"]),
+            "total_count": int(row["total_count"]),
+            "time_ms": int(row["time_ms"]),
+            "lives_lost": int(row["lives_lost"]),
+            "created_utc": str(row["created_utc"]),
+            "rank": rank,
+        }
+
+    def submit_endurance_run(self, raw_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        norm_id = normalize_endurance_id(raw_id)
+        if not norm_id:
+            raise EnduranceValidationError("Invalid challenge id.")
+        player_name = str(payload.get("player_name", "")).strip()[:24]
+        if not player_name:
+            raise EnduranceValidationError("player_name is required.")
+        try:
+            cleared = bool(payload.get("cleared", False))
+            cleared_count = int(payload.get("cleared_count", 0))
+            total_count = int(payload.get("total_count", 0))
+            time_ms = int(payload.get("time_ms", 0))
+            lives_lost = int(payload.get("lives_lost", 0))
+        except (TypeError, ValueError) as exc:
+            raise EnduranceValidationError(f"Invalid numeric field: {exc}") from exc
+        if total_count < 1 or total_count > 99:
+            raise EnduranceValidationError("total_count must be between 1 and 99.")
+        if cleared_count < 0 or cleared_count > total_count:
+            raise EnduranceValidationError("cleared_count must be between 0 and total_count.")
+        if time_ms < 0 or time_ms > 24 * 60 * 60 * 1000:
+            raise EnduranceValidationError("time_ms is out of range.")
+        if lives_lost < 0 or lives_lost > 999:
+            raise EnduranceValidationError("lives_lost is out of range.")
+        with self._lock:
+            exists = self._conn.execute(
+                "SELECT 1 FROM endurance_challenges WHERE challenge_id = ?;", (norm_id,)
+            ).fetchone()
+            if exists is None:
+                raise KeyError(norm_id)
+            with self._conn:
+                cursor = self._conn.execute(
+                    "INSERT INTO endurance_runs "
+                    "(challenge_id, player_name, cleared, cleared_count, total_count, time_ms, "
+                    "lives_lost, created_utc) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                    (
+                        norm_id,
+                        player_name,
+                        1 if cleared else 0,
+                        cleared_count,
+                        total_count,
+                        time_ms,
+                        lives_lost,
+                        _utc_now_iso(),
+                    ),
+                )
+                run_id = int(cursor.lastrowid)
+            row = self._conn.execute(
+                "SELECT * FROM endurance_runs WHERE run_id = ?;", (run_id,)
+            ).fetchone()
+            assert row is not None
+            rank = self._endurance_rank(norm_id, run_id)
+            return self._endurance_run_to_dict(row, rank)
+
+    def _endurance_rank(self, challenge_id: str, run_id: int) -> int:
+        row = self._conn.execute(
+            "SELECT run_id FROM endurance_runs WHERE challenge_id = ? "
+            "ORDER BY cleared_count DESC, time_ms ASC, run_id ASC;",
+            (challenge_id,),
+        ).fetchall()
+        for index, item in enumerate(row, start=1):
+            if int(item["run_id"]) == run_id:
+                return index
+        return len(row)
+
+    def endurance_leaderboard(self, raw_id: str, limit: int = 20) -> list[dict[str, Any]] | None:
+        norm_id = normalize_endurance_id(raw_id)
+        if not norm_id:
+            return None
+        safe_limit = min(max(int(limit), 1), 100)
+        with self._lock:
+            exists = self._conn.execute(
+                "SELECT 1 FROM endurance_challenges WHERE challenge_id = ?;", (norm_id,)
+            ).fetchone()
+            if exists is None:
+                return None
+            rows = self._conn.execute(
+                "SELECT * FROM endurance_runs WHERE challenge_id = ? "
+                "ORDER BY cleared_count DESC, time_ms ASC, run_id ASC LIMIT ?;",
+                (norm_id, safe_limit),
+            ).fetchall()
+            return [self._endurance_run_to_dict(row, index) for index, row in enumerate(rows, start=1)]

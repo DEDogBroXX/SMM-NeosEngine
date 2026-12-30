@@ -215,6 +215,7 @@ func _make_tab_button(tab_name: String, style: StyleBoxFlat, col: Color, callbac
 	var btn: Button = Button.new()
 	btn.name = tab_name
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.set_meta(&"smm1_skip", true)
 	for key: String in ["normal", "hover", "pressed", "focus", "disabled"]:
 		btn.add_theme_stylebox_override(key, style)
 	for ckey: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:

@@ -50,7 +50,7 @@ TIERS = (
         "test_level_codec", "test_global_state", "test_local_player_slots", "test_m0_multiplayer_prereqs",
         "test_mp_transfer", "test_mp_sync_smoke", "test_localization", "test_torpedo_launcher",
         "test_theme_registry", "test_powerup_registry", "test_native_assets", "test_generic_editor_entity",
-        "test_modern_content",
+        "test_modern_content", "test_crash_guards", "test_five_features",
     )) + (
         Suite("test_entity_registry", 180),
         Suite("test_player", 180, ("behavior",)),

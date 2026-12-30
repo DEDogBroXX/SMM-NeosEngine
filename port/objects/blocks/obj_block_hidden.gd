@@ -107,5 +107,5 @@ func _collision_obj_spinner(other: GMObject) -> void:
 # from objects/obj_block_hidden/Draw_0.gml
 func _gm_draw() -> void:
 	GM.draw_sprite_ext(sprite_index, image_index, x, y, 1.0, 1.0, 0.0, GM.c_white, 1.0)
-	if sprout != -1.0 and GM.instance_find(A.obj_levelmanager, 0).editor == 1.0:
+	if sprout != -1.0 and float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 1.0:
 		GM.draw_sprite(A.spr_marker_event, 0.0, x, y)

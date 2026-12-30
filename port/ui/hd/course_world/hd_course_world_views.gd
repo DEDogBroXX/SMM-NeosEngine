@@ -5,6 +5,7 @@ signal back_requested
 signal play_local_course(filename: String)
 signal play_downloaded_course(filename: String)
 signal play_course_document(document: Dictionary, title_hint: String)
+signal start_endless_requested(difficulty: String)
 signal host_course_multiplayer(document: Dictionary, title: String, course_id: String, mode: String)
 signal create_multiplayer_room(mode: String, max_players: int)
 signal join_multiplayer_room(address: String, port: int, room_code: String)
@@ -891,8 +892,8 @@ func _build_endless_view() -> void:
 	_endless_start_btn.icon = ICON_PLAY_TEX
 	_endless_start_btn.expand_icon = true
 	_endless_start_btn.pressed.connect(func() -> void:
-		var res: CourseWorldService.ServiceResult = CourseWorldService.active().start_endless(_endless_active_diff)
-		status_notice.emit(res.message)
+		GM.audio_play_sound(A.snd_select_tile, 0.0, false)
+		start_endless_requested.emit(_endless_active_diff)
 	)
 	_endless_stage_panel.add_child(_endless_start_btn)
 

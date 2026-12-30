@@ -1604,6 +1604,16 @@ func instance_find(obj: int, n: int) -> GMObject:
 	return runtime.instance_find(obj, n)
 
 
+func instance_prop(obj: int, prop: StringName, fallback: Variant = null) -> Variant:
+	var inst: GMObject = runtime.instance_find(obj, 0)
+	if inst == null:
+		return fallback
+	var value: Variant = inst.get(prop)
+	if value == null:
+		return fallback
+	return value
+
+
 func with_list(obj: Variant) -> Array:
 	return runtime.with_list(obj)
 

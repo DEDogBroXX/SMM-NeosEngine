@@ -18,7 +18,7 @@ func _alarm_0() -> void:
 
 # from objects/obj_bt_gb_close/Mouse_4.gml
 func _mouse_4() -> void:
-	if press == 1.0 and GM.instance_find(A.obj_guardabot, 0).get("active") == 1.0:
+	if press == 1.0 and GM.instance_prop(A.obj_guardabot, &"active", 0.0) == 1.0:
 		GM.audio_play_sound(A.snd_item_deselect, 0.0, false)
 		G.condiciones = 0.0
 		G.condiciones_type = 0.0

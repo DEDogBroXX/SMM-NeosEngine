@@ -33,6 +33,8 @@ func _create() -> void:
 	G.session.state_for_slot(owner_slot).life_gen += 1
 	if isolated_death and PlayerRegistry.player_death_handler.is_valid():
 		PlayerRegistry.player_death_handler.call(owner_slot, Vector2(x, y))
+	elif not isolated_death and EnduranceRun.is_playing():
+		EnduranceRun.notify_player_died()
 	sprite_index = Scr.scr_mariodead(self)
 	image_speed = 0.0
 	dead_lava = 0.0
@@ -43,7 +45,7 @@ func _create() -> void:
 	G.dead_type = 0.0
 	if not isolated_death:
 		if G.powerup == Scr.cs_superball:
-			GM.audio_stop_sound((GM.instance_find(A.obj_levelmanager, 0) as LevelManager).levelmusic)
+			GM.audio_stop_sound(float(GM.instance_prop(A.obj_levelmanager, &"levelmusic", 0.0)))
 			for inst: LevelManager in GM.with_list(A.obj_levelmanager):
 				inst.levelmusic = inst.levelmusic_temp
 				inst.levelmusic_temp = 0.0
@@ -68,7 +70,7 @@ func _create() -> void:
 		GM.audio_stop_sound(A.snd_NSMBU_clown_fly)
 		GM.audio_stop_sound(A.snd_NSMBU_clown_charge_start)
 		GM.audio_stop_sound(A.snd_NSMBU_clown_charge_end)
-		if G.checkpointroom == -4.0 or (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).pink_coins_draw == 0.0:
+		if G.checkpointroom == -4.0 or float(GM.instance_prop(A.obj_levelmanager, &"pink_coins_draw", 0.0)) == 0.0:
 			for inst: LevelManager in GM.with_list(A.obj_levelmanager):
 				inst.pink_coins_draw = 1.0
 			G.pinkcoins_count = 0.0
@@ -93,7 +95,7 @@ func _create() -> void:
 			G.pink_coin9_y = 0.0
 			G.pink_coin10_x = 0.0
 			G.pink_coin10_y = 0.0
-		if G.checkpointroom != -4.0 and GM.instance_exists(A.obj_checkpoint) and (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).pink_coins_draw == 1.0 and G.pink_coins != 0.0:
+		if G.checkpointroom != -4.0 and GM.instance_exists(A.obj_checkpoint) and float(GM.instance_prop(A.obj_levelmanager, &"pink_coins_draw", 0.0)) == 1.0 and G.pink_coins != 0.0:
 			for inst in GM.with_list(A.obj_checkpoint):
 				G.pink_coins = inst.get("pink_coins")
 		G.n64_music = 0.0
@@ -178,6 +180,9 @@ func _alarm_1() -> void:
 	if isolated_death:
 		G.died = 0.0
 		PlayerRegistry.handle_isolated_respawn(owner_slot, respawn_x, respawn_y)
+		instance_destroy()
+		return
+	if EnduranceRun.state == EnduranceRun.State.FINISHED:
 		instance_destroy()
 		return
 	if GM.instance_exists(A.obj_editormanager):

@@ -5,4 +5,4 @@ extends RefCounted
 
 static func register_all() -> void:
 	# Register each production content module here, with its assets before its definitions.
-	pass
+	KoopalingEntities.register_all()

@@ -398,7 +398,7 @@ static func scr_edit_to_play(me: GMObject):
 				inst2.wings = inst.wings
 	EntityRegistry.spawn_editor_group(A.obj_torbellino_res)
 	if (G.bg_level == "mountain") and (G.modo_noche == 1.0) and (G.meteoritos == 1.0) and (not GM.instance_exists(A.obj_meteorites_maker)):
-		GM.instance_create(GM.instance_find(A.obj_persistent, 0).x + 5.0, GM.instance_find(A.obj_persistent, 0).y - 5.0, A.obj_meteorites_maker)
+		GM.instance_create(float(GM.instance_prop(A.obj_persistent, &"x", 0.0)) + 5.0, float(GM.instance_prop(A.obj_persistent, &"y", 0.0)) - 5.0, A.obj_meteorites_maker)
 	if GM.instance_exists(A.obj_foo_res):
 		for inst in GM.with_list(A.obj_foo_res):
 			inst.visible = false

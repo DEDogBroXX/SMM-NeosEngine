@@ -16,6 +16,7 @@ try:
         CourseValidationError,
         CourseWorldStorage,
         DEFAULT_ROOM_TTL_SEC,
+        EnduranceValidationError,
     )
 except ImportError:
     from storage import (  # type: ignore[no-redef]
@@ -23,6 +24,7 @@ except ImportError:
         CourseValidationError,
         CourseWorldStorage,
         DEFAULT_ROOM_TTL_SEC,
+        EnduranceValidationError,
     )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -174,6 +176,35 @@ class CourseWorldRequestHandler(BaseHTTPRequestHandler):
             self._handle_list_courses(parse_qs(parsed.query, keep_blank_values=False))
             return
 
+        if path == "/api/v1/endurance":
+            challenges = self.server.storage.list_endurance_challenges()
+            self._send_json(200, {"ok": True, "challenges": challenges})
+            return
+
+        if path.startswith("/api/v1/endurance/"):
+            rest = path[len("/api/v1/endurance/") :]
+            parts = [unquote(part) for part in rest.split("/") if part]
+            if len(parts) == 1:
+                challenge = self.server.storage.get_endurance_challenge(parts[0])
+                if challenge is None:
+                    self._send_error_json(404, "Endurance challenge not found.")
+                    return
+                entries = self.server.storage.endurance_leaderboard(parts[0], 20) or []
+                self._send_json(200, {"ok": True, "challenge": challenge, "leaderboard": entries})
+                return
+            if len(parts) == 2 and parts[1] == "leaderboard":
+                params = parse_qs(parsed.query, keep_blank_values=False)
+                try:
+                    limit = int(params.get("limit", ["20"])[0])
+                except ValueError:
+                    limit = 20
+                entries = self.server.storage.endurance_leaderboard(parts[0], limit)
+                if entries is None:
+                    self._send_error_json(404, "Endurance challenge not found.")
+                    return
+                self._send_json(200, {"ok": True, "challenge_id": parts[0], "entries": entries})
+                return
+
         if path.startswith("/api/v1/courses/"):
             rest = path[len("/api/v1/courses/") :]
             parts = [unquote(part) for part in rest.split("/") if part]
@@ -218,6 +249,13 @@ class CourseWorldRequestHandler(BaseHTTPRequestHandler):
                 return
             if len(parts) == 2 and parts[1] == "close":
                 self._handle_room_close(parts[0])
+                return
+
+        if path.startswith("/api/v1/endurance/"):
+            rest = path[len("/api/v1/endurance/") :]
+            parts = [unquote(part) for part in rest.split("/") if part]
+            if len(parts) == 2 and parts[1] == "runs":
+                self._handle_endurance_run(parts[0])
                 return
 
         if path.startswith("/api/v1/courses/"):
@@ -360,6 +398,23 @@ class CourseWorldRequestHandler(BaseHTTPRequestHandler):
         )
         self._send_json(200, {"ok": True, "courses": courses, "total": total})
 
+    def _handle_endurance_run(self, raw_challenge_id: str) -> None:
+        if self.server.read_only:
+            self._send_error_json(403, "Server is running in read-only mode.")
+            return
+        payload = self._read_json_body(MAX_ROOM_PAYLOAD_BYTES)
+        if payload is None:
+            return
+        try:
+            run = self.server.storage.submit_endurance_run(raw_challenge_id, payload)
+        except EnduranceValidationError as exc:
+            self._send_error_json(400, str(exc))
+            return
+        except KeyError:
+            self._send_error_json(404, "Endurance challenge not found.")
+            return
+        self._send_json(201, {"ok": True, "run": run})
+
     def _handle_upload_course(self) -> None:
         if self.server.read_only:
             self._send_error_json(403, "Server is running in read-only mode.")
@@ -453,6 +508,7 @@ def create_server(
     try:
         if seed_dir is not None and str(seed_dir).strip() != "":
             storage.seed_from_directory(seed_dir)
+        storage.ensure_endurance_challenge()
         return CourseWorldHTTPServer(
             (host, int(port)),
             CourseWorldRequestHandler,

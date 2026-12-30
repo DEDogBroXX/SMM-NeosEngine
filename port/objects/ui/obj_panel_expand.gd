@@ -200,7 +200,7 @@ func _create() -> void:
 		img_hidden_block = 12.0
 	if G.modo_noche == 1.0 and G.bg_level == "ground":
 		img_1up = 123.0
-	var saved_page: int = int(GM.instance_find(A.obj_editormanager, 0).panel_circle) + 1
+	var saved_page: int = int(float(GM.instance_prop(A.obj_editormanager, &"panel_circle", 0.0))) + 1
 	value = float(clampi(saved_page, 1, EditorPalettePages.total_pages()))
 	header = float(EditorPalettePages.header_for_page(int(value)))
 	GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 350.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 17.0), A.obj_button_close)

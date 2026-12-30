@@ -57,7 +57,7 @@ func _alarm_1() -> void:
 	for inst in GM.with_list(A.obj_levelmanager):
 		inst.event_user(5)
 	GM.other = _o
-	if GM.instance_find(A.obj_persistent, 0).modo_android == 1.0 and G.controles_tactiles == 1.0:
+	if float(GM.instance_prop(A.obj_persistent, &"modo_android", 0.0)) == 1.0 and G.controles_tactiles == 1.0:
 		if GM.room != A.rm_title and GM.room != A.rm_logo and GM.room != A.rm_gameover and GM.room != A.rm_guardabot and GM.room != A.rm_editor:
 			GM.other = self
 			for inst in GM.with_list(A.obj_persistent):

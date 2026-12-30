@@ -40,7 +40,7 @@ func _destroy() -> void:
 
 # from objects/obj_input/Step_0.gml
 func _step() -> void:
-	if GM.instance_find(A.obj_persistent, 0).modo_android == 0.0:
+	if float(GM.instance_prop(A.obj_persistent, &"modo_android", 0.0)) == 0.0:
 		if can_write == 1.0 and GM.instance_exists(A.obj_window_alert):
 			if GM.string_width(GM.string_hash_to_newline((new_texto))) < (TX - 48.0) or GM.keyboard_check(GM.vk_backspace):
 				var buff = GM.string_replace_all(GM.keyboard_string, "#", "")

@@ -272,7 +272,7 @@ func _step_end() -> void:
 				loop_m = 2.0
 			loop_m -= 1.0
 	else:
-		if (GM.instance_find(A.obj_levelmanager, 0) as LevelManager).editor == 0.0:
+		if float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 0.0:
 			GM.instance_activate_object(A.obj_levelmanager)
 		GM.instance_activate_object(A.obj_solidtop)
 		GM.instance_activate_object(A.obj_deactivation)

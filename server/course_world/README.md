@@ -121,6 +121,10 @@ All responses are UTF-8 JSON with `Cache-Control: no-store` and CORS headers ena
 | `POST` | `/api/v1/rooms/{room_code}/heartbeat` | Refresh room TTL and update `player_count`, `state`, `rules_profile`, `course_id`, or `course_title`. Requires matching `host_secret` (`403` otherwise). |
 | `POST` | `/api/v1/rooms/{room_code}/close` | Close and remove a room immediately. Requires matching `host_secret` (`403` otherwise). |
 | `DELETE` | `/api/v1/rooms/{room_code}` | Alias for closing a room (`host_secret` via query string or JSON body). |
+| `GET` | `/api/v1/endurance` | List Mario Endurance Challenge gauntlets (`{ ok, challenges }`). Each entry contains `challenge_id`, `title`, `description`, ordered `course_ids`, `course_count`, `run_count` and the current `top_run`. |
+| `GET` | `/api/v1/endurance/{challenge_id}` | Challenge detail plus the top-20 `leaderboard` (`{ ok, challenge, leaderboard }`). Returns `404` if missing. |
+| `GET` | `/api/v1/endurance/{challenge_id}/leaderboard` | Leaderboard only. Query param `limit` (1–100, default `20`). Ranked by `cleared_count` desc, then `time_ms` asc. |
+| `POST` | `/api/v1/endurance/{challenge_id}/runs` | Submit a run (`{ player_name, cleared, cleared_count, total_count, time_ms, lives_lost }`). Returns `201 { ok, run }` with the new `rank`; `400` on invalid fields, `404` when the challenge is missing, `403` in `--read-only` mode. |
 
 ### `CourseSummary` DTO
 
@@ -147,7 +151,7 @@ All responses are UTF-8 JSON with `Cache-Control: no-store` and CORS headers ena
 
 ### Reserved Database Tables
 
-In addition to the active `courses` and `rooms` tables, `storage.py` initializes `makers` and `course_ratings` for future Course World milestones (`CW-6`).
+In addition to the active `courses`, `rooms`, `endurance_challenges` and `endurance_runs` tables, `storage.py` initializes `makers` and `course_ratings` for future Course World milestones (`CW-6`). On startup the server seeds the default `endurance-mario` gauntlet from up to five stored courses when no challenge exists yet.
 
 ---
 
