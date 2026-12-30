@@ -628,7 +628,7 @@ func _sync_from_backend(delta: float) -> void:
 
 
 func _update_active_highlights() -> void:
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var kind: String = _popouts.active_kind() if _popouts.is_open() else ""
 	_left_active_highlight.hide()
 	_right_active_highlight.hide()
@@ -665,7 +665,7 @@ func _update_active_highlights() -> void:
 func _layout_all() -> void:
 	var canvas: Rect2 = HdUiFonts.canvas_rect(self)
 	_last_canvas = canvas
-	var s: float = HdUiFonts.ui_scale(canvas)
+	var s: float = HdUiFonts.editor_scale(canvas)
 
 	_erase_bg_overlay.position = canvas.position
 	_erase_bg_overlay.size = canvas.size

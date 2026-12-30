@@ -273,7 +273,7 @@ func _rebuild_body() -> void:
 	_save_error_label = null
 
 	var font: Font = HdUiFonts.for_locale()
-	var s: float = HdUiFonts.ui_scale(HdUiFonts.canvas_rect(self))
+	var s: float = HdUiFonts.editor_scale(HdUiFonts.canvas_rect(self))
 	_title_label.add_theme_font_override("font", font)
 	_title_label.add_theme_font_size_override("font_size", maxi(13, int(round(18.0 * s))))
 
@@ -919,7 +919,7 @@ func _layout_popout(canvas: Rect2) -> void:
 	_last_canvas = canvas
 	if not visible:
 		return
-	var s: float = HdUiFonts.ui_scale(canvas)
+	var s: float = HdUiFonts.editor_scale(canvas)
 	var card_size: Vector2 = Vector2(392.0, 280.0) * s
 	var is_right_side: bool = _active_kind == "coursebot"
 	match _active_kind:
@@ -956,7 +956,7 @@ func _layout_popout(canvas: Rect2) -> void:
 func _play_open_slide() -> void:
 	if _slide_tween != null:
 		_slide_tween.kill()
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var target_x: float = _card.position.x
 	var offset: float = 28.0 * s if _active_kind == "coursebot" else -28.0 * s
 	_card.position.x = target_x + offset

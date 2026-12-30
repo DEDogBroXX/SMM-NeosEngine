@@ -8,6 +8,7 @@ var _activations: int = 0
 
 func _ready() -> void:
 	GM.auto_tick = false
+	NativeUI.use_hd_ui = false
 	get_window().size = Vector2i(1152, 648)
 	var hd_ui: HdUiRoot = NativeUI.hd_ui
 	var root: Control = hd_ui.get_node("Root") as Control
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_check(root.find_child("FixtureButton", true, false) == null, "Manual ticks leave HD UI inactive by default")
 	_check(not NativeUI.has_hd_room_overlay(A.rm_intro), "Legacy UI remains eligible when native UI is disabled")
 
+	NativeUI.use_hd_ui = true
 	NativeUI.enabled_for_tests = true
 	await _sync_room()
 	var button: HdSvgButton = root.find_child("FixtureButton", true, false) as HdSvgButton

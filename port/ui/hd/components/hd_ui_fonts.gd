@@ -10,6 +10,7 @@ const YELLOW: Color = Color("#fdcb00")
 const WHITE: Color = Color.WHITE
 const SHADOW: Color = Color(0.0, 0.0, 0.0, 0.45)
 const CAPSULE_BACKGROUND: Color = Color(0.2, 0.22, 0.26, 0.72)
+const EDITOR_UI_SCALE: float = 0.8
 
 
 ## The active locale decides whether glyphs come from the Latin or the CJK font.
@@ -45,6 +46,12 @@ static func canvas_rect(control: Control) -> Rect2:
 ## Uniform scale factor relative to the 1152x648 (384x216 * 3) vector design grid.
 static func ui_scale(rect: Rect2) -> float:
 	return clampf(minf(rect.size.x / 1152.0, rect.size.y / 648.0), 0.4, 4.0)
+
+
+## The editor chrome uses a slightly denser scale so it leaves more room for the
+## course canvas on phones while keeping the same proportions as the design grid.
+static func editor_scale(rect: Rect2) -> float:
+	return clampf(minf(rect.size.x / 1152.0, rect.size.y / 648.0) * EDITOR_UI_SCALE, 0.32, 4.0)
 
 
 ## Draw centered text with a soft drop shadow so it stays readable over the live demo course.

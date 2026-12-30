@@ -593,6 +593,8 @@ func _set_top_palette_visible(show_palette: bool) -> void:
 
 # from objects/obj_creator_jugar_editar/Draw_0.gml
 func _gm_draw() -> void:
+	if NativeUI.has_hd_room_overlay(A.rm_editor):
+		return
 	if GM.instance_exists(A.obj_cursor):
 		GM.draw_sprite_ext(A.spr_creator_part, 0.0, ((GM.camera_get_view_x(GM.view_get_camera(0)) + 4.0) - GM.instance_find(A.obj_cursor, 0).anim_creator), (GM.camera_get_view_y(GM.view_get_camera(0)) + 186.0), 1.0, 1.0, rot1, GM.c_white, image_alpha)
 		GM.draw_sprite_ext(sprite_index, image_index, ((GM.camera_get_view_x(GM.view_get_camera(0)) + 4.0) - GM.instance_find(A.obj_cursor, 0).anim_creator), (GM.camera_get_view_y(GM.view_get_camera(0)) + 186.0), 1.0, 1.0, rot2, GM.c_white, image_alpha)

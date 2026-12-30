@@ -11,6 +11,7 @@ func check(value: bool, message: String) -> void:
 
 func _ready() -> void:
 	GM.auto_tick = false
+	NativeUI.use_hd_ui = false
 	GM.game_start(A.rm_logo)
 	var p = GM.instance_find(A.obj_persistent, 0)
 	p.alarm[4] = -1.0

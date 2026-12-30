@@ -2,6 +2,7 @@ extends Node
 
 func _ready() -> void:
 	GM.auto_tick = false
+	NativeUI.use_hd_ui = false
 	GM.game_start(A.rm_logo)
 	GM.directory_create(G.directorio)
 	var paths: Array[String] = []

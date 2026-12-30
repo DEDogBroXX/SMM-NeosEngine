@@ -102,6 +102,8 @@ func _step() -> void:
 
 # from objects/obj_card_item/Draw_0.gml
 func _gm_draw() -> void:
+	if NativeUI.has_hd_room_overlay(A.rm_editor):
+		return
 	if Scr.outside_view(self) > 0.5:
 		return
 	GM.draw_sprite_ext(sprite_index, image_index, (GM.camera_get_view_x(GM.view_get_camera(0)) + x_pos), ((GM.camera_get_view_y(GM.view_get_camera(0)) - etop) - GM.instance_find(A.obj_cursor, 0).anim_top), 1.0, 1.0, 0.0, GM.c_white, 1.0)

@@ -6,6 +6,7 @@ var _failures: int = 0
 func _ready() -> void:
 	GM.auto_tick = false
 	get_window().size = Vector2i(1152, 648)
+	NativeUI.use_hd_ui = false
 	NativeUI.enabled_for_tests = false
 	G.config.language = float(Locale.ENGLISH)
 	GM.game_start(A.rm_logo)

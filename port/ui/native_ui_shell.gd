@@ -11,7 +11,9 @@ const MP_CONTROLLER = preload("res://ui/hd/multiplayer/mp_ui_controller.gd")
 const LOAD_GUARDABOT = preload("res://objects/ui/obj_load_guardabot.gd")
 const INSPECTOR_CLICK_DISTANCE: float = 6.0
 
-var use_hd_ui: bool = false
+## 默认启用 SMM1 风格的 HD 界面（标题、编辑器、选关面板）。设为 false 时回退到
+## GameMaker 原版 384×216 像素菜单；旧的像素编辑器面板只在回退模式里绘制。
+var use_hd_ui: bool = true
 
 var enabled_for_tests: bool = false
 var touch_for_tests: bool = false

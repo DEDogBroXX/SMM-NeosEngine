@@ -26,6 +26,8 @@ func _step() -> void:
 
 # from objects/obj_robot/Draw_0.gml
 func _gm_draw() -> void:
+	if NativeUI.has_hd_room_overlay(A.rm_editor):
+		return
 	if active == 0.0:
 		GM.draw_sprite(A.spr_card_bg, 0.0, ((((GM.camera_get_view_x(GM.view_get_camera(0))) + GM.camera_get_view_width(GM.view_get_camera(0))) - 26.0) + GM.instance_find(A.obj_cursor, 0).anim_right), ((GM.camera_get_view_y(GM.view_get_camera(0))) + 70.0))
 	GM.draw_sprite_ext(sprite_index, image_index, ((((GM.camera_get_view_x(GM.view_get_camera(0))) + GM.camera_get_view_width(GM.view_get_camera(0))) - 26.0) + GM.instance_find(A.obj_cursor, 0).anim_right), ((GM.camera_get_view_y(GM.view_get_camera(0))) + 68.0), 1.0, 1.0, 0.0, GM.c_white, 1.0)

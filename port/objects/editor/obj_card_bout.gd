@@ -77,6 +77,8 @@ func _step() -> void:
 
 # from objects/obj_card_bout/Draw_0.gml
 func _gm_draw() -> void:
+	if NativeUI.has_hd_room_overlay(A.rm_editor):
+		return
 	GM.draw_sprite_ext(sprite_index, image_index, ((GM.camera_get_view_x(GM.view_get_camera(0)) + 29.0) - GM.instance_find(A.obj_cursor, 0).anim_left), (GM.camera_get_view_y(GM.view_get_camera(0)) + 65.0), 1.0, 1.0, 0.0, GM.c_white, 1.0)
 	if effect_hover == 1.0:
 		anim += 0.3

@@ -37,6 +37,7 @@ func click(inst: GMObject) -> void:
 
 func _ready() -> void:
 	GM.auto_tick = false
+	NativeUI.use_hd_ui = false
 	if FileAccess.file_exists("user://settings.cfg"):
 		printerr("Refusing to use an existing settings directory")
 		await GM._quit_for_test(1)

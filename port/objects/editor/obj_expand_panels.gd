@@ -20,6 +20,8 @@ func _step() -> void:
 
 # from objects/obj_expand_panels/Draw_0.gml
 func _gm_draw() -> void:
+	if NativeUI.has_hd_room_overlay(A.rm_editor):
+		return
 	var zoom
 	if GM.instance_exists(A.obj_editormanager) and GM.instance_find(A.obj_editormanager, 0).zoom == 2.0:
 		zoom = 200.0

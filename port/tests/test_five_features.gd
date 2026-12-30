@@ -26,6 +26,7 @@ func _ready() -> void:
 	GM.game_start(A.rm_logo)
 	GM.tick()
 	_test_koopalings()
+	_test_koopaling_animation()
 	_test_koopaling_wheel()
 	_test_hd_character_art()
 	await _test_smm1_style()
@@ -93,6 +94,44 @@ func _test_koopalings() -> void:
 			continue
 		GM.tick()
 		_check(not bool(actor.get("_destroyed")), "%s survives one physics tick" % key)
+
+
+func _test_koopaling_animation() -> void:
+	var original_style: float = G.apariencia
+	G.apariencia = Scr.SMB3
+	var actor: GMObject = EntityRegistry.spawn_for_play(
+		KoopalingEntities.entity_id("smb3", "iggy"), Vector2(200.0, 180.0), {}
+	)
+	G.apariencia = original_style
+	if not _check(actor != null, "Iggy spawns for the animation check"):
+		return
+	var start_angle: float = float(actor.get("body_angle"))
+	var saw_angle_change: bool = false
+	var saw_scale_change: bool = false
+	for _i: int in 10:
+		GM.tick()
+		if bool(actor.get("_destroyed")):
+			break
+		if not is_equal_approx(float(actor.get("body_angle")), start_angle):
+			saw_angle_change = true
+		if not (actor.get("body_scale") as Vector2).is_equal_approx(Vector2.ONE):
+			saw_scale_change = true
+	_check(int(actor.get("anim_tick")) > 0, "Koopaling animation advances every tick")
+	_check(saw_angle_change, "Koopaling body angle animates while it moves")
+	_check(saw_scale_change, "Koopaling body squash and stretch animates")
+	if bool(actor.get("_destroyed")):
+		return
+	for _i: int in 12:
+		actor.call("_update_animation", true)
+	actor.set("_cast_flash", 10)
+	actor.call("_update_animation", true)
+	_check((actor.get("body_scale") as Vector2).y > 1.0, "The cast pose stretches the body")
+	_check(not is_equal_approx(float(actor.get("body_angle")), 0.0), "The cast pose leans the body")
+	actor._on_stomped(null)
+	_check(int(actor.get("invulnerable_ticks")) > 0, "A stomp starts the hurt flash window")
+	GM.tick()
+	_check(int(actor.get("anim_tick")) > 0, "Hurt Koopaling keeps animating")
+	actor.instance_destroy()
 
 
 func _test_hd_character_art() -> void:

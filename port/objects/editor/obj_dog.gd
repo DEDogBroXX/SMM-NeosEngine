@@ -20,6 +20,8 @@ func _step() -> void:
 
 # from objects/obj_dog/Draw_0.gml
 func _gm_draw() -> void:
+	if NativeUI.has_hd_room_overlay(A.rm_editor):
+		return
 	GM.draw_sprite(sprite_index, image_index, (((GM.camera_get_view_x(GM.view_get_camera(0)) + GM.camera_get_view_width(GM.view_get_camera(0))) - 26.0) + GM.instance_find(A.obj_cursor, 0).anim_right), (GM.camera_get_view_y(GM.view_get_camera(0)) + 159.0))
 	if effect_hover == 1.0:
 		anim += 0.3

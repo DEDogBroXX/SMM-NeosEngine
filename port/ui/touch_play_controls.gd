@@ -63,9 +63,9 @@ func _layout() -> void:
 	if _buttons.is_empty():
 		return
 	var height: float = maxf(size.y, 1.0)
-	var diameter: float = roundf(clampf(height * 0.142, 48.0, 110.0))
+	var diameter: float = roundf(clampf(height * 0.108, 40.0, 84.0))
 	var radius: float = diameter * 0.5
-	var arm: float = roundf(diameter * 0.98)
+	var arm: float = roundf(diameter * 0.92)
 	var center_x: float = roundf(radius + height * 0.085 + arm)
 	var center_y: float = roundf(size.y - height * 0.095 - radius - arm)
 	var centers: Array[Vector2] = [
@@ -79,7 +79,7 @@ func _layout() -> void:
 		_buttons[index].position = centers[index] - Vector2(radius, radius)
 	var right_x: float = size.x - roundf(height * 0.045) - radius
 	var bottom_y: float = size.y - roundf(height * 0.035) - radius
-	var spacing: float = roundf(diameter * 1.38)
+	var spacing: float = roundf(diameter * 1.32)
 	var key_centers: Array[Vector2] = [
 		Vector2(right_x, bottom_y - spacing),
 		Vector2(right_x, bottom_y),
@@ -91,7 +91,7 @@ func _layout() -> void:
 	var grab_center: Vector2 = Vector2(right_x - spacing, bottom_y)
 	_buttons[GRAB].size = Vector2(diameter, diameter)
 	_buttons[GRAB].position = grab_center - Vector2(radius, radius)
-	var pause_size: float = clampf(roundf(height * PAUSE_DRAW_SIZE / PAUSE_REF_HEIGHT), 44.0, 120.0)
+	var pause_size: float = clampf(roundf(height * PAUSE_DRAW_SIZE / PAUSE_REF_HEIGHT), 40.0, 88.0)
 	_buttons[PAUSE].size = Vector2(pause_size, pause_size)
 	_buttons[PAUSE].position = Vector2(
 		roundf(size.x * 0.5 - pause_size * 0.5),

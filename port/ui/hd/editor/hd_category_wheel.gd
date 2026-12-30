@@ -425,7 +425,7 @@ func _sync_slots(cards: Array[GMObject], slot_count: int) -> void:
 	for slot: _WheelSlot in _slot_controls:
 		slot.hide()
 
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var center: Vector2 = Vector2(204.0, 204.0) * s
 	var radius: float = 142.5 * s
 	var slot_dim: float = (62.0 if slot_count == 10 else 66.0) * s
@@ -517,7 +517,7 @@ func _populate_ghost_from_snapshot() -> void:
 	for slot: _WheelSlot in _ghost_slots:
 		slot.hide()
 
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var center: Vector2 = Vector2(204.0, 204.0) * s
 	var radius: float = 142.5 * s
 	var slot_dim: float = (62.0 if slot_count == 10 else 66.0) * s
@@ -588,7 +588,7 @@ func _layout_all(snap_to_target: bool = false) -> void:
 
 	var canvas: Rect2 = HdUiFonts.canvas_rect(self)
 	_last_canvas = canvas
-	var s: float = HdUiFonts.ui_scale(canvas)
+	var s: float = HdUiFonts.editor_scale(canvas)
 
 	_backdrop.position = canvas.position
 	_backdrop.size = canvas.size
@@ -652,7 +652,7 @@ func _layout_wheel_contents(wheel_origin: Vector2, wheel_size: Vector2, s: float
 func _layout_header_tabs(animate: bool) -> void:
 	if _last_canvas.size.x <= 1.0:
 		return
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var expanded_w: float = 340.0 * s
 	var pill_h: float = 62.0 * s
 	var circle_w: float = 62.0 * s
@@ -751,7 +751,7 @@ func _refresh_hover_visuals() -> void:
 
 
 func _hit_test_sector(local_pos: Vector2) -> int:
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var center: Vector2 = Vector2(204.0, 204.0) * s
 	var delta: Vector2 = local_pos - center
 	var dist: float = delta.length()
@@ -776,7 +776,7 @@ func _play_page_transition(direction: int) -> void:
 	if _open_tween != null:
 		_open_tween.kill()
 
-	var s: float = HdUiFonts.ui_scale(_last_canvas)
+	var s: float = HdUiFonts.editor_scale(_last_canvas)
 	var wheel_size: Vector2 = Vector2(408.0, 414.0) * s
 	var target_origin: Vector2 = _wheel_center_pos(_last_canvas, s) - wheel_size * 0.5
 	var offset_x: float = float(direction) * ADJACENT_OFFSET_DESIGN * s
