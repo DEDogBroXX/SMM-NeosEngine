@@ -12,7 +12,6 @@ var _overlay: Control
 var _overlay_room: int = -1
 var _mp_overlay: Control
 var _cursor_overlay: HdCursorOverlay
-var _character_overlay: HdCharacterOverlay
 
 @onready var _root: Control = $Root
 @onready var _safe_area: Control = $Root/SafeArea
@@ -27,9 +26,6 @@ func _ready() -> void:
 	_cursor_overlay = HdCursorOverlay.new()
 	_cursor_overlay.name = "HdCursorOverlay"
 	add_child(_cursor_overlay)
-	_character_overlay = HdCharacterOverlay.new()
-	_character_overlay.name = "HdCharacterOverlay"
-	add_child(_character_overlay)
 
 
 ## Register a Control scene, or pass null to remove its registration.

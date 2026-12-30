@@ -4542,18 +4542,9 @@ func _gm_draw() -> void:
 		sprite_index, image_index, Vector2(draw_x, draw_y) - origin, Vector2(scale_x, scale_y)
 	)
 	var nsmbu_tinted: bool = false
-	var nsmbu_skin: bool = G.apariencia == Scr.NSMBU
-	var character_id: int = int(G.jugador)
-	var hd_hidden: bool = (
-		nsmbu_skin
-		and HdCharacterOverlay.overlay_active
-		and HdCharacterOverlay.overlay_slot == player_slot
-		and HdCharacterArt.is_hd_character(character_id)
-	)
-	if not hd_hidden:
-		if nsmbu_skin:
-			nsmbu_tinted = NsmbuCharacterVisuals.apply_character_tint(character_id)
-		GM.draw_sprite_ext(sprite_index, image_index, draw_x, draw_y, scale_x, scale_y, 0.0, GM.c_white, image_alpha)
+	if G.apariencia == Scr.NSMBU:
+		nsmbu_tinted = NsmbuCharacterVisuals.apply_character_tint(int(G.jugador))
+	GM.draw_sprite_ext(sprite_index, image_index, draw_x, draw_y, scale_x, scale_y, 0.0, GM.c_white, image_alpha)
 	if nsmbu_tinted:
 		GM.reset_palette_tint()
 	var star_inst: GMObject = _owned_star()

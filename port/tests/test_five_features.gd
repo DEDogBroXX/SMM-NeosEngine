@@ -1,11 +1,6 @@
 extends Node
 
 const KOOPALING_KEYS: Array[String] = ["larry", "morton", "wendy", "iggy", "lemmy", "roy", "ludwig"]
-const POSES: Array[String] = [
-	HdCharacterArt.POSE_IDLE, HdCharacterArt.POSE_WALK, HdCharacterArt.POSE_RUN,
-	HdCharacterArt.POSE_JUMP, HdCharacterArt.POSE_SKID, HdCharacterArt.POSE_CROUCH,
-	HdCharacterArt.POSE_SWIM, HdCharacterArt.POSE_CLIMB, HdCharacterArt.POSE_DEAD,
-]
 
 var _checks: int = 0
 var _failures: int = 0
@@ -28,9 +23,8 @@ func _ready() -> void:
 	_test_koopalings()
 	_test_koopaling_animation()
 	_test_koopaling_wheel()
-	_test_hd_character_art()
 	await _test_smm1_style()
-	await _test_character_overlay()
+	await _test_nsmbu_animated_characters()
 	await _test_endurance()
 	NativeUI.close_panels()
 	await get_tree().process_frame
@@ -134,29 +128,6 @@ func _test_koopaling_animation() -> void:
 	actor.instance_destroy()
 
 
-func _test_hd_character_art() -> void:
-	for id: int in [HdCharacterArt.MARIO, HdCharacterArt.LUIGI, HdCharacterArt.TOAD, HdCharacterArt.TOADETTE]:
-		_check(HdCharacterArt.is_hd_character(id), "Character %d uses HD art" % id)
-		_check(HdCharacterArt.texture_for(id) != null, "Character %d has official HD artwork" % id)
-	_check(HdCharacterArt.character_name(HdCharacterArt.MARIO) == "Mario", "Mario name")
-	_check(HdCharacterArt.character_name(HdCharacterArt.LUIGI) == "Luigi", "Luigi name")
-	_check(HdCharacterArt.character_name(HdCharacterArt.TOAD) == "Toad", "Toad name")
-	_check(HdCharacterArt.character_name(HdCharacterArt.TOADETTE) == "Toadette", "Toadette name")
-	_check(HdCharacterArt.pose_for_state({}) == HdCharacterArt.POSE_IDLE, "Empty state is idle")
-	_check(HdCharacterArt.pose_for_state({"dead": true}) == HdCharacterArt.POSE_DEAD, "Dead state")
-	_check(HdCharacterArt.pose_for_state({"crouch": true}) == HdCharacterArt.POSE_CROUCH, "Crouch state")
-	_check(HdCharacterArt.pose_for_state({"swimming": true}) == HdCharacterArt.POSE_SWIM, "Swim state")
-	_check(HdCharacterArt.pose_for_state({"on_floor": false}) == HdCharacterArt.POSE_JUMP, "Air state")
-	_check(HdCharacterArt.pose_for_state({"on_floor": true, "skid": true}) == HdCharacterArt.POSE_SKID, "Skid state")
-	_check(HdCharacterArt.pose_for_state({"on_floor": true, "hspeed": 1.0}) == HdCharacterArt.POSE_WALK, "Walk state")
-	_check(HdCharacterArt.pose_for_state({"on_floor": true, "hspeed": 3.0}) == HdCharacterArt.POSE_RUN, "Run state")
-	HdCharacterArt.draw_character(null, Vector2.ZERO, 1.0, HdCharacterArt.LUIGI, HdCharacterArt.POSE_IDLE, 0.0, 1, false)
-	_check(true, "Null canvas is ignored")
-	for id: int in [HdCharacterArt.LUIGI, HdCharacterArt.TOAD, HdCharacterArt.TOADETTE]:
-		for pose: String in POSES:
-			_check(pose != "", "Pose %s exists for %d" % [pose, id])
-
-
 func _test_smm1_style() -> void:
 	var root: Control = Control.new()
 	add_child(root)
@@ -198,25 +169,32 @@ func _test_smm1_style() -> void:
 	await get_tree().process_frame
 
 
-func _test_character_overlay() -> void:
-	var mounted: HdCharacterOverlay = NativeUI.find_child("HdCharacterOverlay", true, false) as HdCharacterOverlay
-	_check(mounted != null, "HdUiRoot mounts the HD character overlay")
-	var overlay: HdCharacterOverlay = HdCharacterOverlay.new()
-	add_child(overlay)
+func _test_nsmbu_animated_characters() -> void:
 	await get_tree().process_frame
-	_check(overlay.find_child("CharacterCanvas", true, false) != null, "Overlay creates the character canvas")
-	_check(not overlay.is_overlay_active(), "Overlay stays inactive outside HD play scenes")
-	overlay.queue_free()
-	await get_tree().process_frame
+	_check(
+		NativeUI.find_child("HdCharacterOverlay", true, false) == null,
+		"HD character artwork overlay is not mounted"
+	)
 	var original_style: float = G.apariencia
+	var original_character: float = G.jugador
+	var names: Array[String] = ["Mario", "Luigi", "Toad", "Toadette"]
 	G.apariencia = Scr.NSMBU
-	var u_player: PlayerBase = PlayerRegistry.spawn_player(192.0, 108.0, 0, 2.0)
-	_check(u_player != null and u_player.object_index == A.obj_marioU, "U style spawns the obj_marioU player")
-	if mounted != null and u_player != null:
-		_check(mounted._find_player() == u_player, "Overlay locates the U style player")
-	if u_player != null:
+	for character_id: int in [0, 1, 2, 3]:
+		G.jugador = float(character_id)
+		var u_player: PlayerBase = PlayerRegistry.spawn_player(192.0, 108.0, 0, 2.0)
+		if not _check(
+			u_player != null and u_player.object_index == A.obj_marioU,
+			"U style spawns the obj_marioU player for %s" % names[character_id]
+		):
+			continue
+		var sprite_id: int = int(u_player.get("sprite_index"))
+		_check(GM.sprite_exists(sprite_id), "%s uses a registered sprite" % names[character_id])
+		_check(GM.sprite_get_number(sprite_id) > 1.0, "%s uses an animated frame sequence" % names[character_id])
+		var pal: Dictionary = NsmbuCharacterVisuals.palette_for_character(character_id)
+		_check(String(pal.get("name", "")) == names[character_id], "%s keeps its character palette" % names[character_id])
 		u_player.instance_destroy()
 	G.apariencia = original_style
+	G.jugador = original_character
 
 
 func _test_endurance() -> void:
