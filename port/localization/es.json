@@ -528,6 +528,18 @@
     "tas.status_playing": "Reproduciendo (%d/%d)",
     "tas.status_paused": "En pausa (%d/%d)",
     "tas.frame_step_mode": "avance de fotograma",
-    "tas.speed_display": "%.3fx"
+    "tas.speed_display": "%.3fx",
+    "tas.input_open": "Entrada TAS (mando virtual)",
+    "tas.input_title": "Entrada TAS",
+    "tas.input_act_jump": "Salto",
+    "tas.input_act_run": "Correr",
+    "tas.input_act_spin": "Giro",
+    "tas.input_step1": "Paso +1",
+    "tas.input_step10": "+10 fotogramas",
+    "tas.input_go": "Ejecutar",
+    "tas.input_clear": "Limpiar",
+    "tas.input_exit": "Salir",
+    "tas.input_frames": "Fotograma %d",
+    "tas.input_hint": "Graba al abrir: marca teclas y avanza fotograma a fotograma"
   }
 }

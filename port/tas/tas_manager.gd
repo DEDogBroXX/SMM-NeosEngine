@@ -38,6 +38,10 @@ var show_input_display: bool = true
 var hotkeys_enabled: bool = true
 var level_hint: String = ""
 var last_error: String = ""
+## 手动输入（虚拟手柄）：开启后每个 tick 注入 manual_keys，逐帧步进时同步录制。
+var manual_active: bool = false
+var manual_keys: PackedInt32Array = PackedInt32Array()
+var _manual_prev_auto_tick: bool = true
 
 var _was_auto_tick: bool = true
 
@@ -47,14 +51,17 @@ var _was_auto_tick: bool = true
 # ------------------------------------------------------------------
 
 func before_tick() -> void:
-	if mode != Mode.PLAY:
-		return
 	var router: InputRouter = GM.runtime._input
-	if playback_index >= 0 and playback_index < frames.size():
-		router.tas_override_keys = frames[playback_index]
+	if mode == Mode.PLAY:
+		if playback_index >= 0 and playback_index < frames.size():
+			router.tas_override_keys = frames[playback_index]
+			router.tas_override_active = true
+		else:
+			router.tas_override_active = false
+		return
+	if manual_active:
+		router.tas_override_keys = manual_keys
 		router.tas_override_active = true
-	else:
-		router.tas_override_active = false
 
 
 func after_tick() -> void:
@@ -65,6 +72,94 @@ func after_tick() -> void:
 			_finish_playback()
 	elif mode == Mode.RECORD:
 		frames.append(router.tas_capture_held())
+
+
+# ------------------------------------------------------------------
+# 手动输入（虚拟手柄，Mupen TAS Input 风格）
+# ------------------------------------------------------------------
+
+## 开启手动输入：必须已在关卡内；自动开始录制并暂停引擎等待逐帧。
+func start_manual_input() -> String:
+	last_error = ""
+	if manual_active:
+		return ""
+	if not can_record():
+		return _fail("TAS 输入需要先进入关卡")
+	if mode == Mode.PLAY or mode == Mode.PLAY_PAUSE:
+		stop_all()
+	_manual_prev_auto_tick = GM.auto_tick
+	if mode != Mode.RECORD:
+		toggle_record()
+	if mode != Mode.RECORD:
+		return last_error
+	GM.auto_tick = false
+	manual_active = true
+	state_changed.emit()
+	_notify("TAS 输入已开启：勾选按键后逐帧步进")
+	return ""
+
+
+## 关闭手动输入并结束本次录制。
+func stop_manual_input() -> void:
+	if not manual_active:
+		return
+	manual_active = false
+	GM.runtime._input.tas_override_active = false
+	if mode == Mode.RECORD:
+		_set_mode(Mode.IDLE)
+	GM.auto_tick = _manual_prev_auto_tick
+	state_changed.emit()
+	_notify("TAS 输入已结束（共 %d 帧）" % frames.size())
+
+
+func manual_key(vk: int) -> bool:
+	return manual_keys.has(vk)
+
+
+func set_manual_key(vk: int, pressed: bool) -> void:
+	if vk <= 0 or vk >= 256:
+		return
+	if manual_keys.has(vk) == pressed:
+		return
+	if pressed:
+		manual_keys.append(vk)
+		manual_keys.sort()
+	else:
+		manual_keys.erase(vk)
+	state_changed.emit()
+
+
+func toggle_manual_key(vk: int) -> void:
+	set_manual_key(vk, not manual_keys.has(vk))
+
+
+func clear_manual_keys() -> void:
+	if manual_keys.is_empty():
+		return
+	manual_keys = PackedInt32Array()
+	state_changed.emit()
+
+
+## 手动输入：按当前勾选按键推进 count 帧，逐帧录制。
+func step_manual(count: int = 1) -> void:
+	if not manual_active:
+		return
+	GM.auto_tick = false
+	for i: int in maxi(count, 1):
+		GM.tick()
+	state_changed.emit()
+
+
+## 连续运行/暂停连续运行（自动 tick 仍由主循环驱动）。
+func set_manual_running(running: bool) -> void:
+	if not manual_active:
+		return
+	GM.auto_tick = running
+	state_changed.emit()
+
+
+func is_manual_running() -> bool:
+	return manual_active and GM.auto_tick
 
 
 # ------------------------------------------------------------------
@@ -135,6 +230,9 @@ func start_playback(from_frame: int, restore_start: bool) -> String:
 
 func toggle_pause() -> void:
 	last_error = ""
+	if manual_active:
+		set_manual_running(not is_manual_running())
+		return
 	if mode == Mode.PLAY:
 		mode = Mode.PLAY_PAUSE
 		GM.runtime._input.tas_override_active = false
@@ -156,6 +254,9 @@ func toggle_pause() -> void:
 ## 暂停或逐帧模式下推进一帧。
 func step_frame() -> void:
 	last_error = ""
+	if manual_active:
+		step_manual(1)
+		return
 	if mode == Mode.IDLE and GM.auto_tick:
 		GM.auto_tick = false
 	if mode == Mode.PLAY_PAUSE or (mode == Mode.IDLE and not GM.auto_tick):
@@ -173,7 +274,11 @@ func step_frame() -> void:
 
 
 func stop_all() -> void:
+	var was_manual: bool = manual_active
+	manual_active = false
 	_set_mode(Mode.IDLE)
+	if was_manual:
+		GM.auto_tick = _manual_prev_auto_tick
 
 
 func _finish_playback() -> void:
@@ -489,9 +594,9 @@ func status_text() -> String:
 
 
 func held_key_names() -> String:
-	var router: InputRouter = GM.runtime._input
+	var keys: PackedInt32Array = manual_keys if manual_active else GM.runtime._input.tas_capture_held()
 	var parts: Array[String] = []
-	for vk: int in router.tas_capture_held():
+	for vk: int in keys:
 		parts.append(str(KEY_NAMES.get(vk, str(vk))))
 	return " ".join(parts)
 
@@ -506,6 +611,9 @@ func reset() -> void:
 	Engine.time_scale = 1.0
 	last_error = ""
 	level_hint = ""
+	manual_active = false
+	manual_keys = PackedInt32Array()
+	_manual_prev_auto_tick = true
 	if GM != null and is_instance_valid(GM.runtime) and GM.runtime._input != null:
 		GM.runtime._input.tas_override_active = false
 		GM.runtime._input.tas_override_keys = PackedInt32Array()

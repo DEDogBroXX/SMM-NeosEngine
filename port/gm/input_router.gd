@@ -356,7 +356,8 @@ func tas_capture_held() -> PackedInt32Array:
 
 
 func keyboard_check(vk: int) -> bool:
-	if _blocked:
+	# 模态 UI 只应挡住真实输入；TAS 回放/手动注入的按键仍需被游戏读取。
+	if _blocked and not tas_override_active:
 		return false
 	if vk == GMCompatibility.vk_anykey:
 		return _key_down.has(1)
@@ -372,7 +373,7 @@ func keyboard_check(vk: int) -> bool:
 
 
 func keyboard_check_pressed(vk: int) -> bool:
-	if _blocked:
+	if _blocked and not tas_override_active:
 		return false
 	if vk == GMCompatibility.vk_anykey:
 		return _any_pressed
@@ -382,7 +383,7 @@ func keyboard_check_pressed(vk: int) -> bool:
 
 
 func keyboard_check_released(vk: int) -> bool:
-	if _blocked:
+	if _blocked and not tas_override_active:
 		return false
 	if vk == GMCompatibility.vk_anykey:
 		return _any_released

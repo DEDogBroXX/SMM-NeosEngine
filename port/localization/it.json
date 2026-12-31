@@ -528,6 +528,18 @@
     "tas.status_playing": "Riproduzione (%d/%d)",
     "tas.status_paused": "In pausa (%d/%d)",
     "tas.frame_step_mode": "avanzamento fotogramma",
-    "tas.speed_display": "%.3fx"
+    "tas.speed_display": "%.3fx",
+    "tas.input_open": "Input TAS (pad virtuale)",
+    "tas.input_title": "Input TAS",
+    "tas.input_act_jump": "Salto",
+    "tas.input_act_run": "Corsa",
+    "tas.input_act_spin": "Giro",
+    "tas.input_step1": "Passo +1",
+    "tas.input_step10": "+10 fotogrammi",
+    "tas.input_go": "Esegui",
+    "tas.input_clear": "Cancella",
+    "tas.input_exit": "Esci",
+    "tas.input_frames": "Fotogramma %d",
+    "tas.input_hint": "Registra all'apertura: seleziona i tasti e avanza fotogramma per fotogramma"
   }
 }

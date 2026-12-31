@@ -10,6 +10,7 @@ const INSPECTOR = preload("res://ui/native_entity_inspector.tscn")
 const TOUCH = preload("res://ui/touch_play_controls.tscn")
 const TAS_OVERLAY = preload("res://ui/tas_overlay.gd")
 const TAS_PANEL = preload("res://ui/tas_panel.gd")
+const TAS_INPUT = preload("res://ui/tas_input_panel.gd")
 const MP_CONTROLLER = preload("res://ui/hd/multiplayer/mp_ui_controller.gd")
 const LOAD_GUARDABOT = preload("res://objects/ui/obj_load_guardabot.gd")
 const INSPECTOR_CLICK_DISTANCE: float = 6.0
@@ -30,6 +31,8 @@ var _safe: Control
 var _touch: TouchPlayControls
 var _panel: NativePanel
 var _settings: NativeSettingsPanel
+var _tas_input: TasInputPanel
+var _tas_input_room: int = -1
 var _opened_in_room: int = -1
 var _pressed_entity: GMObject
 var _inspection_press_position: Vector2
@@ -154,6 +157,39 @@ func show_tas() -> bool:
 	_panel = panel
 	_mount(panel)
 	return true
+
+
+## TAS 输入（虚拟手柄）浮窗：开启手动注入并逐帧录制；非模态，可拖动。
+func show_tas_input() -> bool:
+	if _tas_input != null:
+		return true
+	if not GM.tas.manual_active:
+		var err: String = GM.tas.start_manual_input()
+		if not err.is_empty():
+			return false
+	_tas_input_room = GM.room
+	_tas_input = TAS_INPUT.new() as TasInputPanel
+	_tas_input.name = "TasInputPanel"
+	_tas_input.closed.connect(close_tas_input)
+	_safe.add_child(_tas_input)
+	_tas_input.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_update_touch()
+	return true
+
+
+func close_tas_input() -> void:
+	if _tas_input == null:
+		return
+	_tas_input.hide()
+	_tas_input.queue_free()
+	_tas_input = null
+	_tas_input_room = -1
+	GM.tas.stop_manual_input()
+	_update_touch()
+
+
+func has_tas_input() -> bool:
+	return _tas_input != null
 
 
 func is_modal_open() -> bool:
@@ -434,6 +470,8 @@ func _load_level(filename: String, editing: bool, directory: String = "") -> voi
 
 func _physics_process(_delta: float) -> void:
 	hd_ui.sync_room(GM.room, _room_overlays_enabled())
+	if _tas_input != null and (GM.room != _tas_input_room or not GM.tas.manual_active):
+		close_tas_input()
 	if (_panel != null or _settings != null) and GM.room != _opened_in_room:
 		var keep_mp: bool = _panel != null and _panel.get_script() != null and (
 			str(_panel.get_script().resource_path).begins_with("res://ui/hd/multiplayer/")
@@ -469,6 +507,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		var active: NativePanel = _settings if _settings != null else _panel
 		active.dismissed.emit()
+		return
+	if _tas_input != null and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close_tas_input()
 		return
 	if _panel != null or _settings != null:
 		return
@@ -556,7 +598,7 @@ func _update_touch() -> void:
 	var playable: bool = GM.room in [A.rm_guardabot_play, A.rm_template, A.rm_editor]
 	var single_ok: bool = playable and level != null and level.editor == 0.0
 	var mp_ok: bool = active and is_multiplayer_match_active()
-	_touch.visible = (single_ok or mp_ok) and _panel == null and _settings == null
+	_touch.visible = (single_ok or mp_ok) and _panel == null and _settings == null and _tas_input == null
 	if _touch.visible:
 		_touch.pause_button_hidden = is_multiplayer_match_active()
 

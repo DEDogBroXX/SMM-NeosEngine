@@ -18,10 +18,10 @@ func _ready() -> void:
 	super._ready()
 	localize_text(&"tas.title", heading("").set_text)
 	var form: VBoxContainer = scrolling_form()
-	_status = Label.new()
-	_status.add_theme_font_size_override("font_size", 15)
+	_status = _label()
 	form.add_child(_status)
 
+	_add_input_button(form)
 	_add_mode_buttons(form)
 	_add_speed_buttons(form)
 	_add_slot_buttons(form)
@@ -41,6 +41,24 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if GM.tas.state_changed.is_connected(_refresh):
 		GM.tas.state_changed.disconnect(_refresh)
+
+
+func _add_input_button(form: VBoxContainer) -> void:
+	var row: HBoxContainer = _row(form)
+	var button: Button = action(row, "", _open_tas_input, true)
+	button.name = "TasInput"
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	localize_text(&"tas.input_open", button.set_text)
+
+
+## 打开手动输入（虚拟手柄）浮窗：先建立手动录制会话，再收起本面板。
+func _open_tas_input() -> void:
+	var err: String = GM.tas.start_manual_input()
+	if not err.is_empty():
+		_refresh()
+		return
+	dismissed.emit()
+	NativeUI.show_tas_input()
 
 
 func _add_mode_buttons(form: VBoxContainer) -> void:
@@ -64,9 +82,7 @@ func _add_mode_buttons(form: VBoxContainer) -> void:
 
 func _add_speed_buttons(form: VBoxContainer) -> void:
 	var row: HBoxContainer = _row(form)
-	_speed_label = Label.new()
-	_speed_label.text = "1.000x"
-	_speed_label.add_theme_font_size_override("font_size", 15)
+	_speed_label = _label("1.000x")
 	_speed_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_speed_label)
 	var down: Button = action(row, "", func() -> void: GM.tas.speed_down())
@@ -82,8 +98,7 @@ func _add_speed_buttons(form: VBoxContainer) -> void:
 
 func _add_slot_buttons(form: VBoxContainer) -> void:
 	var save_row: HBoxContainer = _row(form)
-	var save_label: Label = Label.new()
-	save_label.add_theme_font_size_override("font_size", 15)
+	var save_label: Label = _label()
 	localize_text(&"tas.save", save_label.set_text)
 	save_row.add_child(save_label)
 	for slot: int in SLOT_COUNT:
@@ -93,8 +108,7 @@ func _add_slot_buttons(form: VBoxContainer) -> void:
 		button.pressed.connect(func() -> void: GM.tas.save_state(slot))
 		save_row.add_child(button)
 	var load_row: HBoxContainer = _row(form)
-	var load_label: Label = Label.new()
-	load_label.add_theme_font_size_override("font_size", 15)
+	var load_label: Label = _label()
 	localize_text(&"tas.load", load_label.set_text)
 	load_row.add_child(load_label)
 	for slot: int in SLOT_COUNT:
@@ -107,8 +121,7 @@ func _add_slot_buttons(form: VBoxContainer) -> void:
 
 func _add_edit_buttons(form: VBoxContainer) -> void:
 	var row: HBoxContainer = _row(form)
-	var label: Label = Label.new()
-	label.add_theme_font_size_override("font_size", 15)
+	var label: Label = _label()
 	localize_text(&"tas.edit", label.set_text)
 	row.add_child(label)
 	var del: Button = action(row, "", func() -> void:
@@ -130,8 +143,7 @@ func _add_edit_buttons(form: VBoxContainer) -> void:
 
 func _add_file_section(form: VBoxContainer) -> void:
 	var export_row: HBoxContainer = _row(form)
-	var label: Label = Label.new()
-	label.add_theme_font_size_override("font_size", 15)
+	var label: Label = _label()
 	localize_text(&"tas.export", label.set_text)
 	export_row.add_child(label)
 	_name_edit = LineEdit.new()
@@ -142,8 +154,7 @@ func _add_file_section(form: VBoxContainer) -> void:
 	var export: Button = action(export_row, "", _on_export)
 	export.name = "TasExport"
 	localize_text(&"tas.export", export.set_text)
-	var files_label: Label = Label.new()
-	files_label.add_theme_font_size_override("font_size", 15)
+	var files_label: Label = _label()
 	localize_text(&"tas.files", files_label.set_text)
 	form.add_child(files_label)
 	_file_rows = VBoxContainer.new()
@@ -156,9 +167,7 @@ func _add_file_rows() -> void:
 		child.queue_free()
 	for filename: String in GM.tas.list_tas_files():
 		var row: HBoxContainer = _row(_file_rows)
-		var name_label: Label = Label.new()
-		name_label.text = filename
-		name_label.add_theme_font_size_override("font_size", 14)
+		var name_label: Label = _label(filename, 14)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(name_label)
 		var import: Button = action(row, "", func() -> void: GM.tas.import_tas(filename))
@@ -170,6 +179,16 @@ func _add_file_rows() -> void:
 		)
 		delete.name = "TasDelete_" + filename
 		localize_text(&"tas.delete", delete.set_text)
+
+
+## 面板底色是奶油色，默认 Label 字体颜色接近白色会看不清；统一用深红标题色。
+func _label(text: String = "", font_size: int = 15) -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", HdUiFonts.MAROON)
+	label.add_theme_font_override("font", HdUiFonts.for_locale())
+	return label
 
 
 func _row(parent: Control) -> HBoxContainer:

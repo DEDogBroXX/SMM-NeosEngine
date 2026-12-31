@@ -101,6 +101,49 @@ func _record_pass() -> Dictionary:
 	return {"mid": mid, "end": end_pos}
 
 
+## 手动输入（虚拟手柄）：勾选按键 → 逐帧注入并录制；模态 UI 屏蔽不得吞掉注入输入。
+func _manual_input_pass() -> void:
+	_load_level()
+	var right_key: int = int(G.derecha)
+	var jump_key: int = int(G.saltar)
+	ok(right_key > 0 and jump_key > 0, "方向/跳跃键配置有效（%d / %d）" % [right_key, jump_key])
+	var start_x: float = _mario().x
+	var err: String = GM.tas.start_manual_input()
+	ok(err.is_empty() and GM.tas.manual_active, "TAS 手动输入已开启")
+	ok(GM.tas.mode == TasManager.Mode.RECORD, "手动输入自动开始录制")
+	ok(not GM.auto_tick, "手动输入暂停自动运行等待逐帧")
+	GM.tas.toggle_manual_key(right_key)
+	ok(GM.tas.manual_key(right_key), "按键已勾选")
+	GM.tas.step_manual(6)
+	ok(GM.tas.frames.size() == 6, "逐帧 6 步录制 6 帧（实际 %d）" % GM.tas.frames.size())
+	ok(GM.tas.frames[0].has(right_key), "录制帧包含勾选项")
+	ok(_mario().x > start_x, "手动注入让马里奥向右移动")
+	GM.tas.clear_manual_keys()
+	ok(GM.tas.manual_keys.is_empty(), "清空后没有勾选按键")
+	GM.tas.toggle_manual_key(jump_key)
+	GM.set_ui_modal_blocked(true)
+	GM.tas.step_manual(3)
+	ok(GM.keyboard_check(jump_key), "模态屏蔽下注入按键仍可读取")
+	ok(GM.tas.frames.size() == 9, "模态屏蔽下逐帧仍继续录制")
+	ok(GM.tas.frames[6].has(jump_key), "录到跳跃按键")
+	GM.set_ui_modal_blocked(false)
+	GM.tas.clear_manual_keys()
+	GM.tas.stop_manual_input()
+	ok(not GM.tas.manual_active and GM.tas.mode == TasManager.Mode.IDLE, "退出输入结束录制")
+
+	_load_level()
+	ok(NativeUI.show_tas_input(), "TAS 输入浮窗可以打开")
+	ok(NativeUI.has_tas_input() and GM.tas.manual_active, "浮窗与手动输入会话绑定")
+	ok(NativeUI.find_child("TasInputWindow", true, false) != null, "浮窗包含手柄窗口")
+	GM.tas.toggle_manual_key(right_key)
+	GM.tas.step_manual(1)
+	ok(GM.tas.frames.size() == 1, "浮窗打开时逐帧可录制")
+	NativeUI.close_tas_input()
+	ok(not NativeUI.has_tas_input() and not GM.tas.manual_active, "关闭浮窗同时结束手动输入")
+	await get_tree().process_frame
+	ok(NativeUI.find_child("TasInputWindow", true, false) == null, "关闭后手柄窗口已移除")
+
+
 func _ready() -> void:
 	GM.auto_tick = false
 	GM.tas.delete_tas_file("tas_selftest.smtas")
@@ -151,6 +194,8 @@ func _ready() -> void:
 	ok(Engine.time_scale == 0.5, "加速一档到 0.5x")
 	GM.tas.reset_speed()
 	ok(Engine.time_scale == 1.0, "复位到 1x")
+
+	await _manual_input_pass()
 
 	# 清理测试文件。
 	GM.tas.delete_tas_file("tas_selftest.smtas")
