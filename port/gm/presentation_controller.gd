@@ -98,7 +98,8 @@ func sprite_shadows_enabled() -> bool:
 func refresh_output_layout() -> void:
 	var window_size: Vector2 = _viewport.get_visible_rect().size
 	if window_size.x > 0.0 and window_size.y > 0.0:
-		_renderer.apply_output_layout(output_rect_for_size(window_size, OS.has_feature("android")))
+		# 原版 SMM:WE 固定 16:9 居中显示；长屏两侧留黑边，不拉伸画面。
+		_renderer.apply_output_layout(output_rect_for_size(window_size, false))
 
 func output_to_view(position: Vector2) -> Vector2:
 	var rect: Rect2 = _renderer.output_rect

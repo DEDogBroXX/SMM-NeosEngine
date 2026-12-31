@@ -532,6 +532,8 @@ func _update_layout() -> void:
 		for index: int in cutouts.size():
 			cutouts[index].position -= origin
 		area = HdUiRoot.fit_safe_area(area, safe, cutouts)
+	# 原生 UI（含触屏虚拟按键）与 16:9 游戏画面保持同一矩形，长屏黑边不接收输入。
+	area = area.intersection(GM.presentation.output_rect_for_size(_root.size, false))
 	_safe.position = area.position
 	_safe.size = area.size
 	if _panel != null:
