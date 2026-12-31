@@ -5,6 +5,7 @@ signal resume_requested
 signal restart_requested
 signal settings_requested
 signal leave_requested
+signal tas_requested
 
 const PAUSE_ICON_TEX: Texture2D = preload("res://ui/assets/common/btn_menu.svg")
 
@@ -31,6 +32,7 @@ func _ready() -> void:
 	var restart: Button = action(body, "", restart_requested.emit)
 	localize_text(&"pause.restart", restart.set_text)
 	restart.disabled = not can_restart
+	localize_text(&"tas.pause_menu", action(body, "", tas_requested.emit).set_text)
 	localize_text(&"settings.title", action(body, "", settings_requested.emit).set_text)
 	var leave: Button = action(body, "", leave_requested.emit)
 	localize_text(leave_key, leave.set_text)

@@ -96,7 +96,8 @@ func _test_modal_skinning() -> void:
 	var pause: NativePausePanel = _active_panel() as NativePausePanel
 	_check(pause != null, "Pause panel is mounted")
 	if pause != null:
-		_check(pause.size.x <= 420.0 and pause.size.y <= 360.0, "Pause modal uses compact preferred size")
+		# 暂停菜单新增了 TAS 工具入口，允许面板多一行按钮的高度。
+		_check(pause.size.x <= 420.0 and pause.size.y <= 404.0, "Pause modal uses compact preferred size")
 		_check(pause.find_child("ModalCloseButton", true, false) != null, "Pause modal has close button")
 		_check(_find_button(pause, "Continue") != null, "Pause modal has Continue button")
 		NativeUI.close_panels()

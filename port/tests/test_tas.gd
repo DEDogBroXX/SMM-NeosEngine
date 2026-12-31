@@ -1,0 +1,160 @@
+extends Node
+## TAS 工具完整链路测试：录制 → 快照 → 编辑 → 导出 → 重置 → 导入 → 回放，
+## 验证确定性回放与savestate往返的像素级一致。
+## 运行：godot --headless --path port res://tests/test_tas.tscn
+
+var _fails: int = 0
+var _checks: int = 0
+
+
+func ok(cond: bool, msg: String) -> void:
+	_checks += 1
+	if not cond:
+		_fails += 1
+		printerr("FAIL ", msg)
+
+
+func _mario() -> GMObject:
+	return GM.instance_find(A.obj_mario, 0)
+
+
+func _load_level() -> void:
+	GM.auto_tick = false
+	GM._reset_for_test()
+	GM.random_set_seed(1)
+	GM.game_start(A.rm_logo)
+	var src: String = ProjectSettings.globalize_path("res://").path_join("../docs/samples/3.5.1level1.swe")
+	GM.directory_create(G.directorio)
+	var dst: String = GM._fix_path(G.directorio + "3.5.1level1.swe")
+	DirAccess.copy_absolute(src, dst)
+	G.levelguardabot = "3.5.1level1.swe"
+	G.nm_play = 0.0
+	GM.room_goto(A.rm_guardabot_play)
+	GM.tick()
+	var p: GMObject = GM.instance_find(A.obj_persistent, 0)
+	p.alarm[4] = -1.0
+	var n: int = 0
+	while n < 400 and not GM.instance_exists(A.obj_mario):
+		GM.tick()
+		n += 1
+	var m: GMObject = _mario()
+	while n < 400 and (m == null or not m._active):
+		GM.tick()
+		n += 1
+		m = _mario()
+	ok(m != null and m._active, "开场结束后 Mario 已激活（等了 %d 步）" % n)
+	for i: int in 30:
+		GM.tick()
+
+
+func _record_pass() -> Dictionary:
+	_load_level()
+	var m: GMObject = _mario()
+	ok(m != null, "录制前 obj_mario 存在")
+	GM.tas.toggle_record()
+	ok(GM.tas.mode == TasManager.Mode.RECORD, "录制模式已启动")
+	var mid: Vector2 = Vector2.ZERO
+	for i: int in 90:
+		# 保守输入：只短促走一小段并跳一次，确保马里奥在整个录制中存活。
+		if i == 5:
+			GM.keyboard_key_press(int(G.derecha))
+		if i == 15:
+			GM.keyboard_key_release(int(G.derecha))
+		if i == 20:
+			GM.keyboard_key_press(int(G.saltar))
+		if i == 23:
+			GM.keyboard_key_release(int(G.saltar))
+		GM.tick()
+		if not is_instance_valid(m) or m._destroyed:
+			ok(false, "录制中 Mario 消失（帧 %d）" % i)
+			return {"mid": mid, "end": Vector2.ZERO}
+		if i == 59:
+			mid = Vector2(m.x, m.y)
+		if i == 60:
+			GM.tas.save_state(5)
+			ok(GM.tas.has_state(5), "第 60 帧已保存槽位 5 快照")
+	GM.tas.stop_all()
+	ok(GM.tas.mode == TasManager.Mode.IDLE, "录制停止后回到空闲")
+	ok(GM.tas.frames.size() == 90, "录制 90 帧（实际 %d）" % GM.tas.frames.size())
+	var active_frames: int = 0
+	for frame: PackedInt32Array in GM.tas.frames:
+		if not frame.is_empty():
+			active_frames += 1
+	ok(active_frames > 10, "录到有效的按键帧（%d）" % active_frames)
+	ok(is_instance_valid(m) and not m._destroyed, "录制结束时 Mario 存活")
+	var end_pos: Vector2 = Vector2(m.x, m.y)
+	ok(end_pos != Vector2.ZERO, "采样到终点位置")
+	ok(GM.tas.level_hint == "3.5.1level1.swe", "记录来源关卡（%s）" % GM.tas.level_hint)
+	# 快照往返：读档恢复到第 60 帧状态，再从第 60 帧续放，终点应与原始一致。
+	GM.tas.load_state(5)
+	var restored: GMObject = _mario()
+	ok(restored != null and not restored._destroyed, "快照恢复后 obj_mario 存在")
+	var after_load: Vector2 = Vector2(restored.x, restored.y)
+	ok(after_load == mid, "读档后 Mario 位置与存档时一致 (%s vs %s)" % [after_load, mid])
+	ok(GM.runtime.tick_count == int(GM.tas.savestates[5]["meta"]["tick"]), "读档恢复 tick 计数")
+	var err: String = GM.tas.start_playback(60, false)
+	ok(err.is_empty(), "从第 60 帧续放成功")
+	while GM.tas.mode == TasManager.Mode.PLAY:
+		GM.tick()
+	var resumed_pos: Vector2 = Vector2(_mario().x, _mario().y)
+	ok(resumed_pos == end_pos, "续放 30 帧后位置与原始一致 (%s vs %s)" % [resumed_pos, end_pos])
+	return {"mid": mid, "end": end_pos}
+
+
+func _ready() -> void:
+	GM.auto_tick = false
+	GM.tas.delete_tas_file("tas_selftest.smtas")
+	var reference: Dictionary = _record_pass()
+
+	# 导出 → 完全重置 → 只从 logo 房间重新启动 → 导入 → 整段回放。
+	var files_before: int = GM.tas.list_tas_files().size()
+	var export_err: String = GM.tas.export_tas("tas_selftest")
+	ok(export_err.is_empty(), "TAS 导出成功")
+	ok(GM.tas.list_tas_files().size() == files_before + 1, "TAS 文件出现在列表中")
+	GM.auto_tick = false
+	GM._reset_for_test()
+	GM.game_start(A.rm_logo)
+	GM.tick()
+	ok(GM.tas.mode == TasManager.Mode.IDLE, "game_start 自动停止 TAS")
+	var import_err: String = GM.tas.import_tas("tas_selftest.smtas")
+	ok(import_err.is_empty(), "TAS 导入成功（%s）" % GM.tas.last_error)
+	ok(GM.tas.frames.size() == 90, "导入 90 帧")
+	ok(not GM.tas.start_snapshot.is_empty(), "导入包含起始快照")
+	var play_err: String = GM.tas.start_playback(0, true)
+	ok(play_err.is_empty(), "导入后开始整段回放")
+	while GM.tas.mode == TasManager.Mode.PLAY:
+		GM.tick()
+	ok(GM.runtime.room == A.rm_guardabot_play, "回放期间载入游玩关卡")
+	var final_mario: GMObject = _mario()
+	ok(final_mario != null and not final_mario._destroyed, "回放后 obj_mario 存在")
+	if final_mario == null or final_mario._destroyed:
+		print("tas tests: %d checks, %d failed" % [_checks, _fails])
+		await GM._quit_for_test(1)
+		return
+	var final_pos: Vector2 = Vector2(final_mario.x, final_mario.y)
+	ok(final_pos == reference["end"], "跨会话回放终点一致 (%s vs %s)" % [final_pos, reference["end"]])
+	ok(GM.tas.status_text() == "", "回放结束后状态清空")
+
+	# 时间轴编辑。
+	GM.tas.truncate_frames(50)
+	ok(GM.tas.frames.size() == 50, "截断到 50 帧")
+	GM.tas.insert_blank(10, 5)
+	ok(GM.tas.frames.size() == 55, "插入 5 个空白帧后 55 帧")
+	ok(GM.tas.frames[10].is_empty(), "插入的帧是空白帧")
+	GM.tas.delete_frames(10, 5)
+	ok(GM.tas.frames.size() == 50, "删除后回到 50 帧")
+
+	# 变速。
+	GM.tas.set_speed(0.25)
+	ok(Engine.time_scale == 0.25, "减速到 0.25x")
+	GM.tas.speed_up()
+	ok(Engine.time_scale == 0.5, "加速一档到 0.5x")
+	GM.tas.reset_speed()
+	ok(Engine.time_scale == 1.0, "复位到 1x")
+
+	# 清理测试文件。
+	GM.tas.delete_tas_file("tas_selftest.smtas")
+	ok(GM.tas.list_tas_files().size() == files_before, "测试文件已删除")
+
+	print("tas tests: %d checks, %d failed" % [_checks, _fails])
+	await GM._quit_for_test(1 if _fails > 0 else 0)

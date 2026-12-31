@@ -1,3 +1,4 @@
+# gdlint:ignore=max-public-methods
 class_name NativeUIShell
 extends CanvasLayer
 
@@ -7,6 +8,8 @@ const BROWSER = preload("res://ui/native_level_browser.tscn")
 const COURSE_WORLD = preload("res://ui/hd/course_world/hd_course_world.tscn")
 const INSPECTOR = preload("res://ui/native_entity_inspector.tscn")
 const TOUCH = preload("res://ui/touch_play_controls.tscn")
+const TAS_OVERLAY = preload("res://ui/tas_overlay.gd")
+const TAS_PANEL = preload("res://ui/tas_panel.gd")
 const MP_CONTROLLER = preload("res://ui/hd/multiplayer/mp_ui_controller.gd")
 const LOAD_GUARDABOT = preload("res://objects/ui/obj_load_guardabot.gd")
 const INSPECTOR_CLICK_DISTANCE: float = 6.0
@@ -18,6 +21,7 @@ var use_hd_ui: bool = false
 var enabled_for_tests: bool = false
 var touch_for_tests: bool = false
 var mp_controller: MP_CONTROLLER
+var tas_overlay: TasOverlay
 var _root: Control
 var _shade: ColorRect
 var _fade: ColorRect
@@ -68,6 +72,9 @@ func _ready() -> void:
 	mp_controller.name = "MpUiController"
 	add_child(mp_controller)
 	mp_controller.setup(self)
+	tas_overlay = TAS_OVERLAY.new()
+	tas_overlay.name = "TasOverlay"
+	add_child(tas_overlay)
 	_root.resized.connect(_update_layout)
 	_update_layout()
 
@@ -120,9 +127,31 @@ func show_pause(resume: Callable, restart: Callable, leave: Callable) -> bool:
 	panel.restart_requested.connect(_pause_action.bind(restart))
 	panel.leave_requested.connect(_pause_action.bind(leave))
 	panel.settings_requested.connect(show_settings)
+	panel.tas_requested.connect(_open_tas_from_pause)
 	_panel = panel
 	_mount(panel)
 	return true
+
+
+func _open_tas_from_pause() -> void:
+	close_panels()
+	show_tas()
+
+
+## TAS 工具面板：录制 / 回放 / 逐帧 / 快照 / 导入导出。
+func show_tas() -> bool:
+	if not _panels_enabled() or _panel != null or _settings != null:
+		return false
+	var panel: TasPanel = TAS_PANEL.new() as TasPanel
+	panel.dismissed.connect(close_panels)
+	_panel = panel
+	_mount(panel)
+	return true
+
+
+func is_modal_open() -> bool:
+	return _panel != null or _settings != null
+
 
 func show_library() -> bool:
 	if not _panels_enabled() or _panel != null or _settings != null:

@@ -29,6 +29,9 @@ var slot_frames: Array[PlayerInputFrame] = [
 	PlayerInputFrame.new(), PlayerInputFrame.new(), PlayerInputFrame.new(), PlayerInputFrame.new(),
 ]
 
+## TAS 回放注入：active 时 begin_step 用这份按键表覆盖真实输入。
+var tas_override_active: bool = false
+var tas_override_keys: PackedInt32Array = PackedInt32Array()
 var keyboard_lastkey: int = 0
 var keyboard_key: int = 0
 var keyboard_string: String = ""
@@ -287,6 +290,8 @@ func _finish_release(id: int) -> void:
 
 ## Input edges remain stable throughout the tick.
 func begin_step() -> void:
+	if tas_override_active:
+		_apply_tas_override()
 	for frame: PlayerInputFrame in slot_frames:
 		frame.latch()
 	_any_pressed = false
@@ -322,6 +327,32 @@ func begin_step() -> void:
 	_wheel_pend_down = false
 	_pad_prev = _pad_down
 	_pad_down = {}
+
+
+## TAS：把注入按键表转成本 tick 的按下/抬起边沿，随后正常锁存。
+func _apply_tas_override() -> void:
+	for vk: int in 256:
+		var want: int = 1 if tas_override_keys.has(vk) else 0
+		var had: int = _key_down[vk]
+		_key_pend_press[vk] = want & (1 - had)
+		_key_pend_release[vk] = had & (1 - want)
+		_key_down[vk] = want
+	_physical_keys.fill(0)
+	_virtual_counts.fill(0)
+	_virtual_sources.clear()
+	_mb_pend_press.fill(0)
+	_mb_pend_release.fill(0)
+	_wheel_pend_up = false
+	_wheel_pend_down = false
+
+
+## TAS：采样当前 tick 生效的按键（legacy 键码表）。
+func tas_capture_held() -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for vk: int in 256:
+		if _key_down[vk] != 0:
+			out.append(vk)
+	return out
 
 
 func keyboard_check(vk: int) -> bool:

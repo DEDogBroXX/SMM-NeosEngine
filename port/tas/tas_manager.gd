@@ -1,0 +1,511 @@
+# gdlint:ignore=max-public-methods
+class_name TasManager
+extends RefCounted
+## SMM:NE 完整 TAS 工具核心：录制、回放、逐帧、快照、时间轴编辑与文件导入导出。
+##
+## 帧语义：frames[i] 保存第 i 个 tick 期间处于按下状态的 legacy 虚拟键码集合。
+## 录制从 GM.tick 之后采样（该 tick 真正生效的输入）；回放在 tick 之前注入。
+## 开始录制时会同时捕获一份完整快照，因此导出的 TAS 文件可以在任意
+## SMM:NE 会话中导入并从头复放（运行时是确定性的）。
+
+signal state_changed
+signal message(text: String)
+
+enum Mode { IDLE, RECORD, PLAY, PLAY_PAUSE }
+
+const FORMAT_ID: String = "SMMNE-TAS"
+const FORMAT_VERSION: int = 1
+const FILE_EXT: String = ".smtas"
+const TAS_DIR: String = "user://tas"
+const SLOT_COUNT: int = 10
+const MIN_SPEED: float = 0.03125
+const MAX_SPEED: float = 8.0
+## HUD/输入显示用：常用 legacy 键码到名称的映射。
+const KEY_NAMES: Dictionary = {
+	37: "←", 39: "→", 38: "↑", 40: "↓", 32: "A", 65: "B", 16: "RUN", 17: "CTRL", 27: "ESC",
+	13: "ENTER", 112: "F1", 113: "F2", 114: "F3", 115: "F4", 116: "F5", 117: "F6",
+	118: "F7", 119: "F8", 120: "F9", 121: "F10", 122: "F11", 123: "F12",
+}
+
+var mode: int = Mode.IDLE
+var frames: Array[PackedInt32Array] = []
+var playback_index: int = 0
+## 录制开始时的运行时快照；导入回放与状态分支都依赖它。
+var start_snapshot: Dictionary = {}
+var savestates: Array[Dictionary] = []
+var speed: float = 1.0
+var show_input_display: bool = true
+var hotkeys_enabled: bool = true
+var level_hint: String = ""
+var last_error: String = ""
+
+var _was_auto_tick: bool = true
+
+
+# ------------------------------------------------------------------
+# 每 tick 钩子（由 GM.tick 调用）
+# ------------------------------------------------------------------
+
+func before_tick() -> void:
+	if mode != Mode.PLAY:
+		return
+	var router: InputRouter = GM.runtime._input
+	if playback_index >= 0 and playback_index < frames.size():
+		router.tas_override_keys = frames[playback_index]
+		router.tas_override_active = true
+	else:
+		router.tas_override_active = false
+
+
+func after_tick() -> void:
+	var router: InputRouter = GM.runtime._input
+	if mode == Mode.PLAY:
+		playback_index += 1
+		if playback_index >= frames.size():
+			_finish_playback()
+	elif mode == Mode.RECORD:
+		frames.append(router.tas_capture_held())
+
+
+# ------------------------------------------------------------------
+# 模式控制
+# ------------------------------------------------------------------
+
+func can_record() -> bool:
+	return GM.runtime._game_started
+
+
+## 首次录制清空时间轴并捕获起始快照；已有录制时继续追加。
+func toggle_record() -> void:
+	last_error = ""
+	if mode == Mode.RECORD:
+		_set_mode(Mode.IDLE)
+		_notify("TAS 录制已停止（%d 帧）" % frames.size())
+		return
+	if mode != Mode.IDLE:
+		stop_all()
+	if not can_record():
+		last_error = "TAS 录制需要先进入关卡"
+		_notify(last_error)
+		return
+	if start_snapshot.is_empty():
+		frames.clear()
+		start_snapshot = TasSavestate.capture()
+		level_hint = str(G.editor.guardabot_filename)
+		if level_hint.is_empty():
+			level_hint = str(G.levelguardabot)
+		savestates.clear()
+	_set_mode(Mode.RECORD)
+	_notify("TAS 录制开始%s" % ("（继续追加）" if not frames.is_empty() else ""))
+
+
+func toggle_play() -> void:
+	last_error = ""
+	if mode == Mode.PLAY or mode == Mode.PLAY_PAUSE:
+		stop_all()
+		_notify("TAS 回放已停止")
+		return
+	if start_playback(0, true).is_empty():
+		_notify("TAS 回放开始（%d 帧）" % frames.size())
+
+
+## 从指定帧开始回放；restore_start 时先恢复起始快照。
+## 快照房间与当前房间不一致且带有来源关卡信息时，先走原版载关流程。
+func start_playback(from_frame: int, restore_start: bool) -> String:
+	if frames.is_empty():
+		last_error = "没有可回放的 TAS 录像，请先录制或导入"
+		_notify(last_error)
+		return last_error
+	if start_snapshot.is_empty():
+		last_error = "录像缺少起始快照，无法回放"
+		_notify(last_error)
+		return last_error
+	if restore_start:
+		var snap_room: int = int(start_snapshot.get("runtime", {}).get("room", -1))
+		if snap_room != GM.runtime.room and not level_hint.is_empty():
+			G.levelguardabot = level_hint
+			G.nm_play = 0.0
+			GM.room_goto(A.rm_guardabot_play)
+			GM.tick()
+		TasSavestate.restore(start_snapshot)
+	playback_index = clampi(from_frame, 0, frames.size())
+	_set_mode(Mode.PLAY)
+	return ""
+
+
+func toggle_pause() -> void:
+	last_error = ""
+	if mode == Mode.PLAY:
+		mode = Mode.PLAY_PAUSE
+		GM.runtime._input.tas_override_active = false
+		GM.auto_tick = false
+		state_changed.emit()
+		_notify("TAS 已暂停（第 %d 帧）" % playback_index)
+	elif mode == Mode.PLAY_PAUSE:
+		mode = Mode.PLAY
+		GM.auto_tick = _was_auto_tick
+		state_changed.emit()
+		_notify("TAS 继续回放")
+	elif mode == Mode.IDLE:
+		# 自由逐帧：暂停引擎，等待手动步进。
+		GM.auto_tick = false
+		state_changed.emit()
+		_notify("逐帧模式（F9/步进推进）")
+
+
+## 暂停或逐帧模式下推进一帧。
+func step_frame() -> void:
+	last_error = ""
+	if mode == Mode.IDLE and GM.auto_tick:
+		GM.auto_tick = false
+	if mode == Mode.PLAY_PAUSE or (mode == Mode.IDLE and not GM.auto_tick):
+		var router: InputRouter = GM.runtime._input
+		if mode == Mode.PLAY_PAUSE and playback_index < frames.size():
+			router.tas_override_keys = frames[playback_index]
+			router.tas_override_active = true
+		GM.tick()
+		if mode == Mode.PLAY_PAUSE:
+			router.tas_override_active = false
+			playback_index += 1
+			if playback_index >= frames.size():
+				_finish_playback()
+		state_changed.emit()
+
+
+func stop_all() -> void:
+	_set_mode(Mode.IDLE)
+
+
+func _finish_playback() -> void:
+	mode = Mode.IDLE
+	GM.runtime._input.tas_override_active = false
+	GM.auto_tick = _was_auto_tick
+	state_changed.emit()
+	_notify("TAS 回放结束（%d 帧）" % frames.size())
+
+
+func _set_mode(new_mode: int) -> void:
+	var leaving_active: bool = mode != Mode.IDLE
+	mode = new_mode
+	GM.runtime._input.tas_override_active = false
+	# 仅在 TAS 会话真正接管/交还引擎时调整 auto_tick；
+	# game_start 等处对空闲状态调用 stop_all 不得改动引擎的暂停状态。
+	if new_mode == Mode.IDLE:
+		if leaving_active:
+			GM.auto_tick = _was_auto_tick
+	else:
+		_was_auto_tick = GM.auto_tick
+		GM.auto_tick = true
+	state_changed.emit()
+
+
+func _notify(text: String) -> void:
+	message.emit(text)
+
+
+# ------------------------------------------------------------------
+# 快照槽位
+# ------------------------------------------------------------------
+
+func save_state(slot: int) -> void:
+	if slot < 0 or slot >= SLOT_COUNT:
+		return
+	last_error = ""
+	var snap: Dictionary = TasSavestate.capture()
+	snap["meta"] = {
+		"rec_frame": frames.size() if mode == Mode.RECORD else -1,
+		"play_frame": playback_index if mode == Mode.PLAY_PAUSE else -1,
+		"tick": GM.runtime.tick_count,
+	}
+	while savestates.size() < SLOT_COUNT:
+		savestates.append({})
+	savestates[slot] = snap
+	_notify("快照已保存到槽位 %d" % slot)
+
+
+func has_state(slot: int) -> bool:
+	return slot >= 0 and slot < savestates.size() and not savestates[slot].is_empty()
+
+
+func load_state(slot: int) -> void:
+	last_error = ""
+	if not has_state(slot):
+		last_error = "槽位 %d 没有快照" % slot
+		_notify(last_error)
+		return
+	var snap: Dictionary = savestates[slot]
+	var meta: Dictionary = snap.get("meta", {})
+	GM.runtime._input.tas_override_active = false
+	TasSavestate.restore(snap)
+	if mode == Mode.RECORD:
+		var rec_frame: int = int(meta.get("rec_frame", -1))
+		if rec_frame >= 0 and rec_frame <= frames.size():
+			frames.resize(rec_frame)
+	elif mode == Mode.PLAY_PAUSE:
+		playback_index = clampi(int(meta.get("play_frame", playback_index)), 0, frames.size())
+	_notify("已加载槽位 %d 的快照" % slot)
+
+
+# ------------------------------------------------------------------
+# 时间轴编辑
+# ------------------------------------------------------------------
+
+func frame_count() -> int:
+	return frames.size()
+
+
+func delete_frames(from: int, count: int) -> void:
+	last_error = ""
+	var end: int = mini(from + count, frames.size())
+	if from < 0 or from >= end:
+		last_error = "删除区间无效"
+		_notify(last_error)
+		return
+	for i: int in range(end, frames.size()):
+		frames[i - count] = frames[i]
+	frames.resize(frames.size() - count)
+	_notify("已删除第 %d 帧起的 %d 帧（剩 %d 帧）" % [from, count, frames.size()])
+
+
+func truncate_frames(at: int) -> void:
+	last_error = ""
+	if at < 0 or at > frames.size():
+		last_error = "截断位置无效"
+		_notify(last_error)
+		return
+	frames.resize(at)
+	_notify("已截断到 %d 帧" % at)
+
+
+func insert_blank(from: int, count: int) -> void:
+	last_error = ""
+	if from < 0 or from > frames.size() or count <= 0:
+		last_error = "插入位置无效"
+		_notify(last_error)
+		return
+	for i: int in count:
+		frames.insert(from, PackedInt32Array())
+	_notify("已在第 %d 帧前插入 %d 个空白帧" % [from, count])
+
+
+func append_frame(keys: PackedInt32Array) -> void:
+	frames.append(keys)
+
+
+func set_frame(index: int, keys: PackedInt32Array) -> void:
+	if index >= 0 and index < frames.size():
+		frames[index] = keys
+
+
+# ------------------------------------------------------------------
+# 变速
+# ------------------------------------------------------------------
+
+func set_speed(value: float) -> void:
+	speed = clampf(value, MIN_SPEED, MAX_SPEED)
+	Engine.time_scale = speed
+	_notify("回放速度 %.3fx" % speed)
+
+
+func speed_up() -> void:
+	set_speed(speed * 2.0)
+
+
+func speed_down() -> void:
+	set_speed(speed / 2.0)
+
+
+func reset_speed() -> void:
+	set_speed(1.0)
+
+
+# ------------------------------------------------------------------
+# 文件导入 / 导出
+# ------------------------------------------------------------------
+
+func export_tas(filename: String) -> String:
+	last_error = ""
+	if frames.is_empty():
+		last_error = "没有可导出的帧数据"
+		_notify(last_error)
+		return last_error
+	var safe: String = _safe_name(filename)
+	DirAccess.make_dir_recursive_absolute(TAS_DIR)
+	var path: String = TAS_DIR + "/" + safe + FILE_EXT
+	var legend: Dictionary = {}
+	for vk: int in KEY_NAMES:
+		legend[str(vk)] = KEY_NAMES[vk]
+	var doc: Dictionary = {
+		"format": FORMAT_ID,
+		"version": FORMAT_VERSION,
+		"created": Time.get_datetime_string_from_system(true),
+		"level": level_hint,
+		"room": GM.runtime.room,
+		"frame_count": frames.size(),
+		"keys_legend": legend,
+		"frames": _frames_to_json(),
+		"state": _snapshot_to_base64(start_snapshot),
+	}
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		last_error = "无法写入 %s" % path
+		_notify(last_error)
+		return last_error
+	file.store_string(JSON.stringify(doc, "  "))
+	file.close()
+	_notify("已导出 %s（%d 帧）" % [safe + FILE_EXT, frames.size()])
+	return ""
+
+
+func import_tas(filename: String) -> String:
+	# gdlint:disable=max-returns
+	last_error = ""
+	var path: String = filename if filename.begins_with("user://") else TAS_DIR + "/" + filename
+	if not path.ends_with(FILE_EXT):
+		path += FILE_EXT
+	if not FileAccess.file_exists(path):
+		last_error = _fail("找不到 TAS 文件 %s" % path)
+		return last_error
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		last_error = _fail("无法读取 %s" % path)
+		return last_error
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not parsed is Dictionary:
+		last_error = _fail("TAS 文件格式错误")
+		return last_error
+	var doc: Dictionary = parsed
+	if str(doc.get("format", "")) != FORMAT_ID:
+		last_error = _fail("不是 SMM:NE TAS 文件")
+		return last_error
+	if int(doc.get("version", 0)) > FORMAT_VERSION:
+		last_error = _fail("TAS 文件版本过新")
+		return last_error
+	var imported: Array[PackedInt32Array] = []
+	for raw: Variant in doc.get("frames", []):
+		if raw is Array:
+			var keys: PackedInt32Array = PackedInt32Array()
+			for vk: Variant in raw:
+				var code: int = int(vk)
+				if code > 0 and code < 256:
+					keys.append(code)
+			imported.append(keys)
+	if imported.is_empty():
+		last_error = _fail("TAS 文件没有帧数据")
+		return last_error
+	var snapshot: Dictionary = _snapshot_from_base64(str(doc.get("state", "")))
+	if snapshot.is_empty():
+		last_error = _fail("TAS 文件缺少起始快照，无法回放")
+		return last_error
+	frames = imported
+	playback_index = 0
+	level_hint = str(doc.get("level", ""))
+	start_snapshot = snapshot
+	savestates.clear()
+	stop_all()
+	_notify("已导入 %s（%d 帧），按播放开始回放" % [path.get_file(), frames.size()])
+	return ""
+
+
+func list_tas_files() -> Array[String]:
+	var out: Array[String] = []
+	if not DirAccess.dir_exists_absolute(TAS_DIR):
+		return out
+	var dir: DirAccess = DirAccess.open(TAS_DIR)
+	if dir == null:
+		return out
+	dir.list_dir_begin()
+	var name: String = dir.get_next()
+	while not name.is_empty():
+		if not dir.current_is_dir() and name.ends_with(FILE_EXT):
+			out.append(name)
+		name = dir.get_next()
+	dir.list_dir_end()
+	out.sort()
+	return out
+
+
+func delete_tas_file(filename: String) -> String:
+	var path: String = TAS_DIR + "/" + filename if not filename.begins_with("user://") else filename
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	return ""
+
+
+func _frames_to_json() -> Array:
+	var out: Array = []
+	for frame: PackedInt32Array in frames:
+		var keys: Array = []
+		keys.assign(frame)
+		out.append(keys)
+	return out
+
+
+func _snapshot_to_base64(snap: Dictionary) -> String:
+	if snap.is_empty():
+		return ""
+	return Marshalls.raw_to_base64(var_to_bytes(snap))
+
+
+func _fail(text: String) -> String:
+	_notify(text)
+	return text
+
+
+func _snapshot_from_base64(text: String) -> Dictionary:
+	if text.is_empty():
+		return {}
+	var bytes: PackedByteArray = Marshalls.base64_to_raw(text)
+	if bytes.is_empty():
+		return {}
+	var value: Variant = bytes_to_var(bytes)
+	return value if value is Dictionary else {}
+
+
+func _safe_name(filename: String) -> String:
+	var name: String = filename.strip_edges()
+	if name.is_empty():
+		name = "tas_" + Time.get_datetime_string_from_system(true).replace(":", "").replace("-", "")
+	for ch: String in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|", " "]:
+		name = name.replace(ch, "_")
+	return name
+
+
+# ------------------------------------------------------------------
+# HUD 信息
+# ------------------------------------------------------------------
+
+func status_text() -> String:
+	match mode:
+		Mode.RECORD:
+			return "REC %d" % frames.size()
+		Mode.PLAY:
+			return "PLAY %d/%d" % [playback_index, frames.size()]
+		Mode.PLAY_PAUSE:
+			return "PAUSE %d/%d" % [playback_index, frames.size()]
+		_:
+			return ""
+
+
+func held_key_names() -> String:
+	var router: InputRouter = GM.runtime._input
+	var parts: Array[String] = []
+	for vk: int in router.tas_capture_held():
+		parts.append(str(KEY_NAMES.get(vk, str(vk))))
+	return " ".join(parts)
+
+
+func reset() -> void:
+	mode = Mode.IDLE
+	frames.clear()
+	playback_index = 0
+	start_snapshot = {}
+	savestates.clear()
+	speed = 1.0
+	Engine.time_scale = 1.0
+	last_error = ""
+	level_hint = ""
+	if GM != null and is_instance_valid(GM.runtime) and GM.runtime._input != null:
+		GM.runtime._input.tas_override_active = false
+		GM.runtime._input.tas_override_keys = PackedInt32Array()

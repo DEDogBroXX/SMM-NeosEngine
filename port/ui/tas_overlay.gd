@@ -1,0 +1,105 @@
+class_name TasOverlay
+extends CanvasLayer
+## TAS HUD：状态、帧计数、按键显示与消息提示，含桌面快捷键。
+##
+## 快捷键：F5 存快照 / F8 读快照 / F9 暂停·继续·逐帧 / F10 录制 / F11 播放 /
+## F12 打开 TAS 工具面板。触屏设备从暂停菜单进入 TAS 面板。
+
+const SLOT_KEY: int = 0
+
+var _status: Label
+var _keys: Label
+var _toast: Label
+var _toast_until_ms: int = 0
+
+
+func _ready() -> void:
+	layer = 24
+	var root: Control = Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	var corner: VBoxContainer = VBoxContainer.new()
+	corner.position = Vector2(8.0, 8.0)
+	corner.add_theme_constant_override("separation", 2)
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(corner)
+	_status = _hud_label()
+	_keys = _hud_label()
+	corner.add_child(_status)
+	corner.add_child(_keys)
+	_toast = _hud_label()
+	_toast.position = Vector2(8.0, 60.0)
+	root.add_child(_toast)
+	GM.tas.message.connect(_on_message)
+
+
+static func _hud_label() -> Label:
+	var label: Label = Label.new()
+	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.92))
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
+	label.add_theme_constant_override("outline_size", 4)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _process(_delta: float) -> void:
+	var tas: TasManager = GM.tas
+	var active: bool = tas.mode != TasManager.Mode.IDLE or tas.has_state(SLOT_KEY)
+	_status.visible = active
+	_keys.visible = active and tas.show_input_display
+	if active:
+		var status: String = tas.status_text()
+		if tas.has_state(SLOT_KEY):
+			status += "  [快照%d]" % SLOT_KEY
+		_status.text = "TAS " + status
+		_keys.text = tas.held_key_names()
+	if _toast.visible and Time.get_ticks_msec() > _toast_until_ms:
+		_toast.hide()
+
+
+func _on_message(text: String) -> void:
+	_toast.text = text
+	_toast.show()
+	_toast_until_ms = Time.get_ticks_msec() + 2600
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	var tas: TasManager = GM.tas
+	if not tas.hotkeys_enabled or NativeUI.is_modal_open():
+		return
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var tas_active: bool = tas.mode != TasManager.Mode.IDLE or not tas.frames.is_empty()
+	match event.keycode:
+		KEY_F5:
+			tas.save_state(SLOT_KEY)
+			get_viewport().set_input_as_handled()
+		KEY_F8:
+			tas.load_state(SLOT_KEY)
+			get_viewport().set_input_as_handled()
+		KEY_F9:
+			if tas.mode == TasManager.Mode.PLAY_PAUSE or not GM.auto_tick:
+				if tas.mode == TasManager.Mode.PLAY_PAUSE:
+					tas.step_frame()
+				else:
+					tas.toggle_pause()
+					tas.step_frame()
+			else:
+				tas.toggle_pause()
+			get_viewport().set_input_as_handled()
+		KEY_F10:
+			tas.toggle_record()
+			get_viewport().set_input_as_handled()
+		KEY_F11:
+			if tas_active:
+				tas.toggle_play()
+			get_viewport().set_input_as_handled()
+		KEY_F12:
+			_open_panel()
+			get_viewport().set_input_as_handled()
+
+
+func _open_panel() -> void:
+	NativeUI.show_tas()

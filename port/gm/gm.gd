@@ -178,6 +178,8 @@ var renderer: WorldRenderer = WorldRenderer.new()
 var col: CollisionWorld = CollisionWorld.new()
 var runtime: RuntimeLoop = RuntimeLoop.new()
 var presentation: PresentationController = PresentationController.new()
+## 完整 TAS 工具：录制 / 回放 / 逐帧 / 快照 / 时间轴编辑 / 导入导出。
+var tas: TasManager = TasManager.new()
 var auto_tick: bool = true
 var fps: float = 60.0
 var view_enabled: bool:
@@ -405,13 +407,16 @@ func tick() -> void:
 	for action: Callable in actions:
 		if action.is_valid():
 			action.call()
+	tas.before_tick()
 	runtime.tick(auto_tick)
+	tas.after_tick()
 
 
 func _reset_for_test() -> void:
 	_tick_actions.clear()
 	_input_router.clear_held_input()
 	_audio.audio_stop_all()
+	tas.reset()
 	runtime.reset_for_test()
 
 
@@ -1719,6 +1724,7 @@ func game_end() -> void:
 
 
 func game_start(first_room: int) -> void:
+	tas.stop_all()
 	runtime.game_start(first_room)
 
 
