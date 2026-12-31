@@ -5,6 +5,10 @@ extends RefCounted
 # gdlint:disable=max-file-lines
 
 var activation_region_provider: Callable
+## 每个 tick 预先解析一次的编辑器状态，避免地形等热点对象反复做反射查询。
+var level_editor: bool = false
+## 关卡管理器自行登记，运行时层不直接引用玩法层的对象常量。
+var level_manager: GMObject = null
 
 var other: GMObject = null
 var tick_count: int = 0
@@ -16,6 +20,12 @@ var room_inst_code: Dictionary = {}
 var room_setup: Dictionary = {}
 var instances: Array[GMObject] = []
 var paths: PathStore = PathStore.new()
+## 只保存当前活跃实例；刷新阶段列表时无需再扫描成百上千个休眠地形。
+var _active_list: Array[GMObject] = []
+var _id_solidtop: int = -1
+var _id_deactivation: int = -1
+var _id_modelbgo: int = -1
+var _id_sound_o: int = -1
 var _pools: Array = []
 var _n_active: Array[int] = []
 var _dead: Array[GMObject] = []
@@ -44,6 +54,8 @@ var _l_other: Array[GMObject] = []
 var _l_anim_end: Array[GMObject] = []
 ## 复用碰撞对去重表，避免每帧分配 Dictionary 与 Vector3i 键
 var _fired_pairs: Dictionary = {}
+## 激活区域查询的负向去重标记（CollisionWorld 使用正向 _qstamp）。
+var _activation_stamp: int = 0
 
 var _compatibility: GMCompatibility
 var _collision: CollisionWorld
@@ -115,7 +127,27 @@ func depth_changed(instance: GMObject, old: float) -> void:
 
 func draw_frame() -> void:
 	update_view_follow()
+	_update_editor_flag()
 	_presentation.draw_frame(tick_count, _set_event_other)
+
+
+func configure_level_activation(
+	solidtop_id: int, deactivation_id: int, modelbgo_id: int, sound_o_id: int
+) -> void:
+	_id_solidtop = solidtop_id
+	_id_deactivation = deactivation_id
+	_id_modelbgo = modelbgo_id
+	_id_sound_o = sound_o_id
+
+
+func _update_editor_flag() -> void:
+	var lm: GMObject = level_manager
+	if not is_instance_valid(lm) or lm._destroyed:
+		level_manager = null
+		level_editor = false
+		return
+	var state: Variant = lm.get("editor")
+	level_editor = state != null and float(state) == 1.0
 
 
 func _set_event_other(instance: GMObject) -> void:
@@ -128,6 +160,8 @@ func dispose() -> void:
 		_inst_root.queue_free()
 	_inst_root = null
 	instances.clear()
+	_active_list.clear()
+	level_manager = null
 	other = null
 	_pools.clear()
 	_dead.clear()
@@ -343,6 +377,8 @@ func _spawn(px: float, py: float, obj_depth: float, obj: int, preset: Dictionary
 	inst._uid = _next_uid
 	_next_uid += 1
 	instances.append(inst)
+	inst._active_idx = _active_list.size()
+	_active_list.append(inst)
 	var p: int = obj
 	while p >= 0:
 		(_pools[p] as Array).append(inst)
@@ -384,6 +420,10 @@ func _mark_dead(inst: GMObject) -> void:
 	if inst._destroyed:
 		return
 	inst._destroyed = true
+	if inst == level_manager:
+		level_manager = null
+	if inst._active_idx >= 0:
+		_active_remove(inst)
 	if inst._active:
 		var p: int = inst.object_index
 		while p >= 0:
@@ -448,11 +488,7 @@ func instance_number(obj: int) -> int:
 
 
 func _count_active_all() -> int:
-	var n: int = 0
-	for inst: GMObject in instances:
-		if inst._active and not inst._destroyed:
-			n += 1
-	return n
+	return _active_list.size()
 
 
 func instance_find(obj: int, n: int) -> GMObject:
@@ -482,8 +518,8 @@ func with_list(obj: Variant) -> Array:
 	var id: int = int(obj)
 	var out: Array = []
 	if id == GMCompatibility.all:
-		for inst: GMObject in instances:
-			if inst._active and not inst._destroyed:
+		for inst: GMObject in _active_list:
+			if not inst._destroyed:
 				out.append(inst)
 		return out
 	if id < 0 or id >= _compatibility.classes.size():
@@ -535,17 +571,42 @@ func _set_active(inst: GMObject, flag: bool) -> void:
 	_flip_commit(flag)
 
 
+func _active_add(inst: GMObject) -> void:
+	if inst._active_idx >= 0:
+		return
+	inst._active_idx = _active_list.size()
+	_active_list.append(inst)
+
+
+func _active_remove(inst: GMObject) -> void:
+	var idx: int = inst._active_idx
+	if idx < 0:
+		return
+	var last: int = _active_list.size() - 1
+	if idx != last:
+		var moved: GMObject = _active_list[last]
+		_active_list[idx] = moved
+		moved._active_idx = idx
+	_active_list.resize(last)
+	inst._active_idx = -1
+
+
 func _flip(inst: GMObject, flag: bool) -> void:
+	if inst._active == flag:
+		return
 	inst._active = flag
 	var oi: int = inst.object_index
 	if _tmp_cnt[oi] == 0:
 		_tmp_touched.append(oi)
 	_tmp_cnt[oi] += 1
 	if flag:
+		_active_add(inst)
 		if not inst._in_grid:
 			_inactive_nogrid.erase(inst)
-	elif not inst._in_grid:
-		_inactive_nogrid[inst] = true
+	else:
+		_active_remove(inst)
+		if not inst._in_grid:
+			_inactive_nogrid[inst] = true
 
 
 func _flip_commit(flag: bool) -> void:
@@ -573,21 +634,27 @@ func instance_deactivate_object(obj: Variant) -> void:
 		return
 	var id: int = int(obj)
 	if id == GMCompatibility.all:
-		for inst: GMObject in instances:
-			if inst._active and not inst._destroyed:
+		var i: int = _active_list.size() - 1
+		while i >= 0:
+			var inst: GMObject = _active_list[i]
+			if not inst._destroyed:
 				_flip(inst, false)
+			i -= 1
 	elif id >= 0 and id < _compatibility.classes.size():
-		# 关卡管理器每 2 帧会对多个类做全量休眠；内联 _flip 避免上千次 GDScript 函数调用。
-		for inst: GMObject in _pools[id]:
-			if not inst._active or inst._destroyed:
-				continue
-			inst._active = false
-			var oi: int = inst.object_index
-			if _tmp_cnt[oi] == 0:
-				_tmp_touched.append(oi)
-			_tmp_cnt[oi] += 1
-			if not inst._in_grid:
-				_inactive_nogrid[inst] = true
+		if _n_active[id] <= 0:
+			return
+		# 只扫描当前活跃实例；休眠中的上千个地形无需逐个检查。
+		if _active_list.size() < _pools[id].size():
+			var i2: int = _active_list.size() - 1
+			while i2 >= 0:
+				var inst2: GMObject = _active_list[i2]
+				if not inst2._destroyed and inst2._isa[id] != 0:
+					_flip(inst2, false)
+				i2 -= 1
+		else:
+			for inst3: GMObject in _pools[id]:
+				if inst3._active and not inst3._destroyed:
+					_flip(inst3, false)
 	_flip_commit(false)
 
 
@@ -605,45 +672,29 @@ func instance_activate_object(obj: Variant) -> void:
 			if not inst._active and not inst._destroyed:
 				_flip(inst, true)
 	elif id >= 0 and id < _compatibility.classes.size():
+		if _n_active[id] >= _pools[id].size():
+			return
 		for inst: GMObject in _pools[id]:
-			if inst._active or inst._destroyed:
-				continue
-			inst._active = true
-			var oi: int = inst.object_index
-			if _tmp_cnt[oi] == 0:
-				_tmp_touched.append(oi)
-			_tmp_cnt[oi] += 1
-			if not inst._in_grid:
-				_inactive_nogrid.erase(inst)
+			if not inst._active and not inst._destroyed:
+				_flip(inst, true)
 	_flip_commit(true)
 
 
 func instance_deactivate_all(notme: bool, me: GMObject) -> void:
 	_collision.flush()
-	for inst: GMObject in instances:
-		if not inst._active or inst._destroyed or (notme and inst == me):
-			continue
-		inst._active = false
-		var oi: int = inst.object_index
-		if _tmp_cnt[oi] == 0:
-			_tmp_touched.append(oi)
-		_tmp_cnt[oi] += 1
-		if not inst._in_grid:
-			_inactive_nogrid[inst] = true
+	var i: int = _active_list.size() - 1
+	while i >= 0:
+		var inst: GMObject = _active_list[i]
+		if not inst._destroyed and (not notme or inst != me):
+			_flip(inst, false)
+		i -= 1
 	_flip_commit(false)
 
 
 func instance_activate_all() -> void:
 	for inst: GMObject in instances:
-		if inst._active or inst._destroyed:
-			continue
-		inst._active = true
-		var oi: int = inst.object_index
-		if _tmp_cnt[oi] == 0:
-			_tmp_touched.append(oi)
-		_tmp_cnt[oi] += 1
-		if not inst._in_grid:
-			_inactive_nogrid.erase(inst)
+		if not inst._active and not inst._destroyed:
+			_flip(inst, true)
 	_flip_commit(true)
 
 
@@ -664,18 +715,19 @@ func activate_for_regions(left: float, top: float, width: float, height: float) 
 
 func instance_activate_region(left: float, top: float, w: float, h: float, inside: bool) -> void:
 	_collision.flush()
-	var x0: int = floori(left / CollisionWorld.CELL)
-	var y0: int = floori(top / CollisionWorld.CELL)
-	var x1: int = floori((left + w) / CollisionWorld.CELL)
-	var y1: int = floori((top + h) / CollisionWorld.CELL)
+	var x0: int = floori(left * CollisionWorld.INV_CELL)
+	var y0: int = floori(top * CollisionWorld.INV_CELL)
+	var x1: int = floori((left + w) * CollisionWorld.INV_CELL)
+	var y1: int = floori((top + h) * CollisionWorld.INV_CELL)
 	var right: float = left + w
 	var bottom: float = top + h
 	if inside and (x1 - x0 + 1) * (y1 - y0 + 1) < instances.size():
 		var grid: Dictionary = _collision.grid
 		for gy: int in range(y0, y1 + 1):
-			var ky: int = ((gy + 32768) & 0xFFFF) << 16
+			var row_key: int = ((gy + 32768) & 0xFFFFFFFF) << 32
 			for gx: int in range(x0, x1 + 1):
-				var c: Variant = grid.get(((gx + 32768) & 0xFFFF) | ky)
+				# 与 CollisionWorld._key 完全一致的 64 位键；内联避免每格一次静态函数调用。
+				var c: Variant = grid.get(row_key | ((gx + 32768) & 0xFFFFFFFF))
 				if c == null:
 					continue
 				var cell: Array[GMObject] = c
@@ -684,9 +736,10 @@ func instance_activate_region(left: float, top: float, w: float, h: float, insid
 						continue
 					if not (inst._br < left or inst._bl > right or inst._bbm < top or inst._bt > bottom):
 						_flip(inst, true)
-		for inst: GMObject in _inactive_nogrid.keys():
-			if _in_region(inst, left, top, w, h):
-				_flip(inst, true)
+		if not _inactive_nogrid.is_empty():
+			for inst2: GMObject in _inactive_nogrid.keys():
+				if not inst2._active and _in_region(inst2, left, top, w, h):
+					_flip(inst2, true)
 		_flip_commit(true)
 		return
 	for inst: GMObject in instances:
@@ -697,15 +750,196 @@ func instance_activate_region(left: float, top: float, w: float, h: float, insid
 	_flip_commit(true)
 
 
+func _activation_windows(left: float, top: float, width: float, height: float) -> Array[Rect2]:
+	if activation_region_provider.is_valid():
+		var provided: Array[Rect2] = activation_region_provider.call(Rect2(left, top, width, height))
+		if not provided.is_empty():
+			return provided
+	var fallback: Array[Rect2] = [Rect2(left, top, width, height)]
+	return fallback
+
+
+func _rects_hit(inst: GMObject, rects: Array[Rect2]) -> bool:
+	for rect: Rect2 in rects:
+		if not (
+			inst._br < rect.position.x or inst._bl > rect.end.x
+			or inst._bbm < rect.position.y or inst._bt > rect.end.y
+		):
+			return true
+	return false
+
+
+func _final_level_active(inst: GMObject, in_big: bool, in_small: bool) -> bool:
+	var isa: PackedByteArray = inst._isa
+	var state: bool = inst._active
+	if isa[_id_solidtop] != 0:
+		state = false
+	if in_big:
+		state = true
+	if isa[_id_deactivation] != 0:
+		state = false
+	if in_big:
+		state = true
+	if isa[_id_modelbgo] != 0:
+		state = false
+	if isa[_id_sound_o] != 0:
+		state = false
+	if in_small:
+		state = true
+	return state
+
+
+## 关卡管理器的地形/敌人激活序列每 2 帧执行一次。逐条执行会产生 3 次全区域
+## 网格扫描和数百次“关掉又立刻唤醒”的抖动；这里按相同顺序推导最终状态，
+## 只对真正改变状态的实例做一次翻转。
+func refresh_level_regions(
+	big_left: float, big_top: float, big_width: float, big_height: float,
+	small_left: float, small_top: float, small_width: float, small_height: float
+) -> void:
+	if _id_solidtop < 0 or _id_deactivation < 0 or _id_modelbgo < 0 or _id_sound_o < 0:
+		return
+	_collision.flush()
+	var big_rects: Array[Rect2] = _activation_windows(big_left, big_top, big_width, big_height)
+	var small_rects: Array[Rect2] = _activation_windows(small_left, small_top, small_width, small_height)
+	var isa_solid: int = _id_solidtop
+	var isa_deact: int = _id_deactivation
+	var isa_bgo: int = _id_modelbgo
+	var isa_sound: int = _id_sound_o
+	var big_one: bool = big_rects.size() == 1
+	var small_one: bool = small_rects.size() == 1
+	var b0: Rect2 = big_rects[0]
+	var s0: Rect2 = small_rects[0]
+	var b0l: float = b0.position.x
+	var b0t: float = b0.position.y
+	var b0r: float = b0.end.x
+	var b0b: float = b0.end.y
+	var s0l: float = s0.position.x
+	var s0t: float = s0.position.y
+	var s0r: float = s0.end.x
+	var s0b: float = s0.end.y
+	# 先处理需要休眠的活跃实例（倒序扫描，swap-remove 时不会漏项）。
+	var i: int = _active_list.size() - 1
+	while i >= 0:
+		var inst: GMObject = _active_list[i]
+		var isa: PackedByteArray = inst._isa
+		var is_bgo: bool = isa[isa_bgo] != 0
+		var is_sound: bool = isa[isa_sound] != 0
+		var is_solid: bool = isa[isa_solid] != 0
+		var is_deact: bool = isa[isa_deact] != 0
+		if inst._destroyed or not (is_bgo or is_sound or is_solid or is_deact):
+			i -= 1
+			continue
+		if inst._bb_dirty:
+			inst._bb_update()
+		var keep: bool
+		if is_bgo or is_sound:
+			# 模型 BGO / 声音对象最终只保留在视野小窗口内。
+			if small_one:
+				keep = not (inst._br < s0l or inst._bl > s0r or inst._bbm < s0t or inst._bt > s0b)
+			else:
+				keep = _rects_hit(inst, small_rects)
+		else:
+			# 实心地形与可休眠对象最终保留在大窗口内。
+			if big_one:
+				keep = not (inst._br < b0l or inst._bl > b0r or inst._bbm < b0t or inst._bt > b0b)
+			else:
+				keep = _rects_hit(inst, big_rects)
+		if not keep:
+			_flip(inst, false)
+		i -= 1
+	_flip_commit(false)
+	# 再唤醒处于目标区域内、且最终应为活跃的休眠实例。
+	_activation_stamp -= 1
+	var stamp: int = _activation_stamp
+	var grid: Dictionary = _collision.grid
+	var scan_rects: Array[Rect2] = []
+	scan_rects.assign(big_rects)
+	var small_covered: bool = true
+	for small_rect: Rect2 in small_rects:
+		var covered: bool = false
+		for big_rect: Rect2 in big_rects:
+			if big_rect.encloses(small_rect):
+				covered = true
+				break
+		if not covered:
+			small_covered = false
+			break
+	if not small_covered:
+		scan_rects.append_array(small_rects)
+	var multiple_windows: bool = scan_rects.size() > 1
+	var visited: Dictionary = {}
+	for rect: Rect2 in scan_rects:
+		var x0: int = floori(rect.position.x * CollisionWorld.INV_CELL)
+		var y0: int = floori(rect.position.y * CollisionWorld.INV_CELL)
+		var x1: int = floori(rect.end.x * CollisionWorld.INV_CELL)
+		var y1: int = floori(rect.end.y * CollisionWorld.INV_CELL)
+		var rl: float = rect.position.x
+		var rt: float = rect.position.y
+		var rr: float = rect.end.x
+		var rb: float = rect.end.y
+		for gy: int in range(y0, y1 + 1):
+			var row_key: int = ((gy + 32768) & 0xFFFFFFFF) << 32
+			for gx: int in range(x0, x1 + 1):
+				var cell_key: int = row_key | ((gx + 32768) & 0xFFFFFFFF)
+				if multiple_windows:
+					if visited.has(cell_key):
+						continue
+					visited[cell_key] = true
+				var c: Variant = grid.get(cell_key)
+				if c == null:
+					continue
+				var cell2: Array[GMObject] = c
+				for inst2: GMObject in cell2:
+					if inst2._active or inst2._destroyed or inst2._qstamp == stamp:
+						continue
+					inst2._qstamp = stamp
+					if inst2._bb_dirty:
+						inst2._bb_update()
+					var in_big: bool
+					var in_small: bool
+					if big_one:
+						in_big = not (inst2._br < b0l or inst2._bl > b0r or inst2._bbm < b0t or inst2._bt > b0b)
+					else:
+						in_big = _rects_hit(inst2, big_rects)
+					if small_one:
+						in_small = not (inst2._br < s0l or inst2._bl > s0r or inst2._bbm < s0t or inst2._bt > s0b)
+					else:
+						in_small = _rects_hit(inst2, small_rects)
+					var wake: bool
+					if in_small:
+						wake = true
+					elif in_big:
+						wake = inst2._isa[isa_bgo] == 0 and inst2._isa[isa_sound] == 0
+					else:
+						wake = false
+					if wake:
+						_flip(inst2, true)
+	_flip_commit(true)
+	if not _inactive_nogrid.is_empty():
+		_activation_stamp -= 1
+		var stamp2: int = _activation_stamp
+		for inst3: GMObject in _inactive_nogrid.keys():
+			if inst3._active or inst3._destroyed or inst3._qstamp == stamp2:
+				continue
+			inst3._qstamp = stamp2
+			if inst3._bb_dirty:
+				inst3._bb_update()
+			if _final_level_active(inst3, _rects_hit(inst3, big_rects), _rects_hit(inst3, small_rects)):
+				_flip(inst3, true)
+		_flip_commit(true)
+
+
 func instance_deactivate_region(
 	left: float, top: float, w: float, h: float, inside: bool, notme: bool, me: GMObject
 ) -> void:
 	_collision.flush()
-	for inst: GMObject in instances:
-		if not inst._active or inst._destroyed or (notme and inst == me):
-			continue
-		if _in_region(inst, left, top, w, h) == inside:
-			_flip(inst, false)
+	var i: int = _active_list.size() - 1
+	while i >= 0:
+		var inst: GMObject = _active_list[i]
+		if not inst._destroyed and (not notme or inst != me):
+			if _in_region(inst, left, top, w, h) == inside:
+				_flip(inst, false)
+		i -= 1
 	_flip_commit(false)
 
 
@@ -750,8 +984,13 @@ func _refresh_lists() -> void:
 	_l_key = []
 	_l_other = []
 	_l_anim_end = []
-	for inst: GMObject in instances:
-		if inst._active and not inst._destroyed:
+	if _active_list.size() > 1:
+		# 恢复按创建序号排序，保证同阶段事件顺序与原版一致。
+		_active_list.sort_custom(_compare_uid)
+		for index: int in _active_list.size():
+			_active_list[index]._active_idx = index
+	for inst: GMObject in _active_list:
+		if not inst._destroyed:
 			if inst._cls.list_mask == 0:
 				_act.append(inst)
 			else:
@@ -784,6 +1023,7 @@ func tick(automatic_presentation: bool = false) -> void:
 # gdlint:disable=max-returns
 func step_once(automatic_presentation: bool = false) -> void:
 	tick_count += 1
+	_update_editor_flag()
 	current_time = float(tick_count) * 1000.0 / GMCompatibility.room_speed
 	_input.begin_step()
 	_phase_remember_and_animate()
@@ -1070,9 +1310,31 @@ func _phase_collision() -> void:
 			if a._mask_spr == null:
 				break
 			var cands: Array = []
-			for b: GMObject in _collision.overlapping(a):
-				if b != a and b._active and not b._destroyed and b._cc <= c and b._cls.is_a[target] != 0:
-					cands.append(b)
+			if _n_active[target] <= 8:
+				# 目标类活跃实例很少（例如马里奥）：直接查目标池/活跃集合，
+				# 避免为每个地形块都做一次网格重叠收集再过滤。
+				if _pools[target].size() <= _active_list.size():
+					for b: GMObject in _pools[target]:
+						if not b._active or b._destroyed or b._cc > c:
+							continue
+						if b != a and not (
+							b._bl >= a._br + 1.0 or b._br + 1.0 <= a._bl
+							or b._bt >= a._bbm + 1.0 or b._bbm + 1.0 <= a._bt
+						):
+							cands.append(b)
+				else:
+					for b: GMObject in _active_list:
+						if not b._active or b._destroyed or b._cc > c or b._isa[target] == 0:
+							continue
+						if b != a and not (
+							b._bl >= a._br + 1.0 or b._br + 1.0 <= a._bl
+							or b._bt >= a._bbm + 1.0 or b._bbm + 1.0 <= a._bt
+						):
+							cands.append(b)
+			else:
+				for b: GMObject in _collision.overlapping(a):
+					if b != a and b._active and not b._destroyed and b._cc <= c and b._cls.is_a[target] != 0:
+						cands.append(b)
 			if cands.is_empty():
 				continue
 			if cands.size() > 1:
@@ -1214,10 +1476,10 @@ func _switch_room(r: int) -> void:
 			if inst._cls.has_game_start:
 				inst.call(&"_game_start")
 	var room_start_index: int = 0
-	while room_start_index < instances.size():
-		var inst: GMObject = instances[room_start_index]
+	while room_start_index < _active_list.size():
+		var inst: GMObject = _active_list[room_start_index]
 		room_start_index += 1
-		if not inst._destroyed and inst._active and inst._cls.has_room_start:
+		if not inst._destroyed and inst._cls.has_room_start:
 			other = inst
 			inst.call(&"_room_start")
 			other = null
@@ -1237,6 +1499,8 @@ func reset_for_test() -> void:
 	_inactive_nogrid.clear()
 	_fired_pairs.clear()
 	_lists_dirty = true
+	level_editor = false
+	level_manager = null
 	_pending_room = -1
 	room = -1
 	_game_started = false

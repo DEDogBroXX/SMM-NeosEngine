@@ -76,7 +76,7 @@ func _step() -> void:
 	x = GM.camera_get_view_x(GM.view_get_camera(0))
 	if GM.instance_exists(A.obj_water_move):
 		y = (GM.instance_find(A.obj_water_move, 0).y + 12.0)
-	if GM.instance_exists(A.obj_card_bout) and GM.instance_find(A.obj_levelmanager, 0).editor == 1.0:
+	if GM.instance_exists(A.obj_card_bout) and GM.runtime.level_editor:
 		pos_y = GM.instance_find(A.obj_card_bout, 0).get("pos_y")  # obj_card_bout 是空壳，自定义变量用 get
 		pos_y_limit = GM.instance_find(A.obj_card_bout, 0).get("pos_y_limit")
 	match G.bg_level:
@@ -91,13 +91,13 @@ func _step() -> void:
 				img_sprite = A.spr_water_down
 		"beach":
 			img_sprite = A.spr_water_beach_down
-	if GM.instance_find(A.obj_levelmanager, 0).editor == 0.0:
+	if not GM.runtime.level_editor:
 		depth = -13.0
 	else:
 		depth = -7.0
 	_user_0()
 	if GM.instance_exists(A.obj_levelmanager):
-		if (GM.instance_find(A.obj_levelmanager, 0).editor == 1.0) and (((G.bg_level == "forest") and (G.modo_noche == 1.0)) or ((G.bg_level == "castle") or ((G.bg_level == "mountain") and (G.modo_noche == 1.0)))):
+		if (GM.runtime.level_editor) and (((G.bg_level == "forest") and (G.modo_noche == 1.0)) or ((G.bg_level == "castle") or ((G.bg_level == "mountain") and (G.modo_noche == 1.0)))):
 			image_speed = 0.0
 			image_index = 0.0
 			image_alpha = 0.4
@@ -106,7 +106,7 @@ func _step() -> void:
 			not_move = 0.0
 			bajar = 0.0
 			b_bajar = 0.0
-		elif GM.instance_find(A.obj_levelmanager, 0).editor == 1.0 and (G.bg_level == "forest" or G.bg_level == "beach"):
+		elif GM.runtime.level_editor and (G.bg_level == "forest" or G.bg_level == "beach"):
 			image_speed = 0.0
 			image_index = 0.0
 			image_alpha = 1.0
@@ -162,7 +162,7 @@ func _step() -> void:
 
 # from objects/obj_lava_water/Step_2.gml
 func _step_end() -> void:
-	if GM.instance_find(A.obj_levelmanager, 0).editor == 0.0:
+	if not GM.runtime.level_editor:
 		if bajar == 1.0 and GM.instance_exists(A.obj_ground3):
 			if (G.bg_level == "forest" and G.modo_noche == 0.0) or G.bg_level == "beach":
 				vspeed = 0.0
@@ -189,7 +189,7 @@ func _step_end() -> void:
 				vspeed = 0.0
 				alarm[0] = 120.0
 				up_down = 5.0
-	elif GM.instance_find(A.obj_levelmanager, 0).editor == 1.0 and (not GM.instance_exists(A.obj_water_move)):
+	elif GM.runtime.level_editor and (not GM.instance_exists(A.obj_water_move)):
 		y = (pos_y + 12.0)
 		up_down = 0.0
 		vspeed = 0.0

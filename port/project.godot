@@ -10,8 +10,8 @@ config_version=5
 
 [application]
 
-config/name="SMMNE"
-config/description="Super Mario Maker: Neos Engine (SMMNE) - offline level maker and platformer engine built on Godot 4.7. AGPL-3.0, see LICENSE."
+config/name="SMM:NE"
+config/description="Super Mario Maker: Neos Engine (SMM:NE) - offline level maker and platformer engine built on Godot 4.7. AGPL-3.0, see LICENSE."
 config/version="0.1.0"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7")

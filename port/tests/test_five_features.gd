@@ -1,7 +1,5 @@
 extends Node
 
-const KOOPALING_KEYS: Array[String] = ["larry", "morton", "wendy", "iggy", "lemmy", "roy", "ludwig"]
-
 var _checks: int = 0
 var _failures: int = 0
 
@@ -20,9 +18,6 @@ func _ready() -> void:
 	NativeUI.enabled_for_tests = true
 	GM.game_start(A.rm_logo)
 	GM.tick()
-	_test_koopalings()
-	_test_koopaling_animation()
-	_test_koopaling_wheel()
 	await _test_smm1_style()
 	await _test_nsmbu_animated_characters()
 	await _test_endurance()
@@ -30,102 +25,6 @@ func _ready() -> void:
 	await get_tree().process_frame
 	print("five feature tests: %d checks, %d failed" % [_checks, _failures])
 	await GM._quit_for_test(1 if _failures > 0 else 0)
-
-
-func _test_koopalings() -> void:
-	for style: String in KoopalingEntities.STYLES:
-		for key: String in KOOPALING_KEYS:
-			var id: StringName = KoopalingEntities.entity_id(style, key)
-			var definition: EntityDef = EntityRegistry.by_id(id)
-			if _check(definition != null, "Koopaling %s %s is registered" % [style, key]):
-				_check(definition.category == EntityDef.Category.BOSSES, "%s %s is a boss" % [style, key])
-				_check(definition.editor_sprite >= 0, "%s %s has an official icon" % [style, key])
-	var smb_larry: GMObject = EntityRegistry.spawn_for_play(
-		KoopalingEntities.entity_id("smb", "larry"), Vector2(190.0, 180.0), {}
-	)
-	if _check(smb_larry != null, "SMB Larry spawns through the play registry"):
-		_check(String(smb_larry.get("style_tag")) == "smb", "SMB Larry keeps its style tag")
-		_check(int(smb_larry.get("play_sprite_id")) >= 0, "SMB Larry uses the official in-game sprite")
-		GM.tick()
-		_check(not bool(smb_larry.get("_destroyed")), "SMB Larry survives one physics tick")
-	var original_style: float = G.apariencia
-	G.apariencia = Scr.SMB3
-	var styled: GMObject = EntityRegistry.spawn_for_play(
-		KoopalingEntities.entity_id("smb", "larry"), Vector2(160.0, 180.0), {}
-	)
-	if _check(styled != null, "SMB Larry spawns in an SMB3 level"):
-		_check(GM.sprite_get_name(styled.sprite_index) == "smmne:koopaling_play_smb3_larry",
-			"Placed Koopaling follows the current level style")
-	G.apariencia = original_style
-	for key: String in KOOPALING_KEYS:
-		var id: StringName = StringName("smmne:koopaling_" + key)
-		var definition: EntityDef = EntityRegistry.by_id(id)
-		if _check(definition != null, "Koopaling %s is registered" % key):
-			_check(definition.category == EntityDef.Category.BOSSES, "%s is a boss" % key)
-			_check(definition.runtime_script != null, "%s has a runtime script" % key)
-	var larry: GMObject = EntityRegistry.spawn_for_play(&"smmne:koopaling_larry", Vector2(180.0, 180.0), {})
-	if not _check(larry != null, "Larry spawns through the play registry"):
-		return
-	_check(String(larry.get("koopaling_name")) == "Larry", "Larry keeps its display identity")
-	_check(int(larry.get("hits_taken")) == 0, "Larry spawns at full health")
-	_check(GM.object_get_parent(larry.object_index) == A.obj_enemyparent, "Koopaling lives under the enemy parent")
-	larry._on_stomped(null)
-	var hurt: bool = int(larry.get("hits_taken")) == 1
-	_check(hurt and not bool(larry.call("is_vulnerable")), "First stomp damages and grants invulnerability")
-	larry._on_stomped(null)
-	_check(int(larry.get("hits_taken")) == 1, "Stomping during invulnerability is ignored")
-	larry.set("invulnerable_ticks", 0)
-	larry._on_stomped(null)
-	_check(int(larry.get("hits_taken")) == 2, "Second stomp damages after recovery")
-	larry.set("invulnerable_ticks", 0)
-	larry._on_stomped(null)
-	_check(bool(larry.get("_destroyed")), "Third stomp defeats the Koopaling")
-	GM.tick()
-	for key: String in KOOPALING_KEYS:
-		var actor: GMObject = EntityRegistry.spawn_for_play(StringName("smmne:koopaling_" + key), Vector2(200.0, 200.0), {})
-		if actor == null:
-			_check(false, "%s spawns without error" % key)
-			continue
-		GM.tick()
-		_check(not bool(actor.get("_destroyed")), "%s survives one physics tick" % key)
-
-
-func _test_koopaling_animation() -> void:
-	var original_style: float = G.apariencia
-	G.apariencia = Scr.SMB3
-	var actor: GMObject = EntityRegistry.spawn_for_play(
-		KoopalingEntities.entity_id("smb3", "iggy"), Vector2(200.0, 180.0), {}
-	)
-	G.apariencia = original_style
-	if not _check(actor != null, "Iggy spawns for the animation check"):
-		return
-	var start_angle: float = float(actor.get("body_angle"))
-	var saw_angle_change: bool = false
-	var saw_scale_change: bool = false
-	for _i: int in 10:
-		GM.tick()
-		if bool(actor.get("_destroyed")):
-			break
-		if not is_equal_approx(float(actor.get("body_angle")), start_angle):
-			saw_angle_change = true
-		if not (actor.get("body_scale") as Vector2).is_equal_approx(Vector2.ONE):
-			saw_scale_change = true
-	_check(int(actor.get("anim_tick")) > 0, "Koopaling animation advances every tick")
-	_check(saw_angle_change, "Koopaling body angle animates while it moves")
-	_check(saw_scale_change, "Koopaling body squash and stretch animates")
-	if bool(actor.get("_destroyed")):
-		return
-	for _i: int in 12:
-		actor.call("_update_animation", true)
-	actor.set("_cast_flash", 10)
-	actor.call("_update_animation", true)
-	_check((actor.get("body_scale") as Vector2).y > 1.0, "The cast pose stretches the body")
-	_check(not is_equal_approx(float(actor.get("body_angle")), 0.0), "The cast pose leans the body")
-	actor._on_stomped(null)
-	_check(int(actor.get("invulnerable_ticks")) > 0, "A stomp starts the hurt flash window")
-	GM.tick()
-	_check(int(actor.get("anim_tick")) > 0, "Hurt Koopaling keeps animating")
-	actor.instance_destroy()
 
 
 func _test_smm1_style() -> void:
@@ -228,24 +127,3 @@ func _test_endurance() -> void:
 	_check(result != null and not result.visible, "Result panel hides")
 	hud.queue_free()
 	await get_tree().process_frame
-
-
-func _test_koopaling_wheel() -> void:
-	var start: int = EditorPalettePages.header_start_page(2)
-	var enemy_end: int = EditorPalettePages.header_start_page(3)
-	_check(EditorPalettePages.total_pages() == 15, "One dynamic Koopaling page keeps 15 wheel pages")
-	_check(enemy_end == start + 7, "Enemies header holds six legacy pages plus koopalings")
-	var page_index: int = enemy_end - 1
-	var wheel_page: EditorPalettePages.Page = EditorPalettePages._pages()[page_index - 1]
-	_check(wheel_page.koopaling_page, "Last enemies page is the Koopaling page")
-	_check(wheel_page.entities.size() == KOOPALING_KEYS.size(), "Koopaling page has seven entries")
-	var style: String = KoopalingEntities.current_style()
-	for key: String in KOOPALING_KEYS:
-		var expected: StringName = KoopalingEntities.entity_id(style, key)
-		var found: bool = false
-		for definition: EntityDef in wheel_page.entities:
-			var resolved: EntityDef = KoopalingEntities.resolve(definition)
-			if resolved != null and resolved.id == expected:
-				found = true
-				break
-		_check(found, "%s appears on the Koopaling page in the current style" % key)

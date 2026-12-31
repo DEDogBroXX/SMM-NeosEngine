@@ -16,14 +16,6 @@ const SLOT_MASKS: Array[int] = [
 	A.spr_circle_mask_1, A.spr_circle_mask_2, A.spr_circle_mask_3, A.spr_circle_mask_4,
 	A.spr_circle_mask_5, A.spr_circle_mask_6, A.spr_circle_mask_7, A.spr_circle_mask_8,
 ]
-const KOOPALING_SLOT_OFFSETS: Array[Vector2] = [
-	Vector2(-11, -67), Vector2(26, -51), Vector2(41, -14), Vector2(13, 25),
-	Vector2(-36, 25), Vector2(-63, -14), Vector2(-48, -51),
-]
-const KOOPALING_SLOT_MASKS: Array[int] = [
-	A.spr_circle_mask_1, A.spr_circle_mask_2, A.spr_circle_mask_3, A.spr_circle_mask_4,
-	A.spr_circle_mask_5, A.spr_circle_mask_6, A.spr_circle_mask_7,
-]
 const HEADER_CATEGORIES: Array[Array] = [
 	[EntityDef.Category.TERRAIN, EntityDef.Category.BLOCKS],
 	[EntityDef.Category.ITEMS],
@@ -37,7 +29,6 @@ const ICON_CENTER: Vector2 = Vector2(11, 17)
 class Page:
 	var header: int
 	var legacy_event: int = -1
-	var koopaling_page: bool = false
 	var entities: Array[EntityDef] = []
 
 	func _init(category_header: int) -> void:
@@ -145,20 +136,9 @@ static func _pages() -> Array[Page]:
 			pages.append(page)
 			legacy_event += 1
 		var custom_page: Page = null
-		var koopaling_page: Page = null
 		for category: EntityDef.Category in HEADER_CATEGORIES[header]:
 			for definition: EntityDef in EntityRegistry.by_category(category):
 				if not definition.legacy_editor_object.is_empty():
-					continue
-				if definition is KoopalingEntities.KoopalingDef:
-					var kd: KoopalingEntities.KoopalingDef = definition as KoopalingEntities.KoopalingDef
-					if kd.style_tag == KoopalingEntities.STYLES[0]:
-						if koopaling_page == null:
-							koopaling_page = Page.new(header)
-							koopaling_page.koopaling_page = true
-							pages.append(koopaling_page)
-						koopaling_page.entities.append(definition)
-					custom_page = null
 					continue
 				if custom_page == null or custom_page.entities.size() == SLOT_OFFSETS.size():
 					custom_page = Page.new(header)
@@ -171,17 +151,14 @@ static func _pages() -> Array[Page]:
 
 static func _populate_registered(wheel: Circle, page: Page) -> void:
 	wheel.type = float(page.header)
-	wheel.sprite_index = A.spr_panel_circle_7 if page.koopaling_page else A.spr_panel_circle
+	wheel.sprite_index = A.spr_panel_circle
 	wheel.image_index = float(page.header)
-	var first_definition: EntityDef = KoopalingEntities.resolve(page.entities[0])
+	var first_definition: EntityDef = page.entities[0]
 	wheel.custom_preview_sprite = preview_sprite(first_definition)
 	for slot: int in page.entities.size():
-		var definition: EntityDef = KoopalingEntities.resolve(page.entities[slot])
+		var definition: EntityDef = page.entities[slot]
 		var position: Vector2 = Vector2(wheel.x, wheel.y) + SLOT_OFFSETS[slot]
 		var mask: int = SLOT_MASKS[slot]
-		if page.koopaling_page:
-			position = Vector2(wheel.x, wheel.y) + KOOPALING_SLOT_OFFSETS[slot]
-			mask = KOOPALING_SLOT_MASKS[slot]
 		var card: WheelCard = GM.instance_create(position.x, position.y, A.obj_card_circle) as WheelCard
 		card.value = float(slot)
 		card.mask_index = mask

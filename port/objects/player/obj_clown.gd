@@ -372,7 +372,7 @@ func _alarm_4() -> void:
 
 # from objects/obj_clown/Collision_obj_boomboom.gml
 func _collision_obj_boomboom(other: GMObject) -> void:
-	if float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 0.0:
+	if not GM.runtime.level_editor:
 		if inmario == 1.0:
 			GM.audio_stop_sound(A.snd_stomp)
 			GM.audio_play_sound(A.snd_stomp, 0.0, false)
@@ -384,7 +384,7 @@ func _collision_obj_boomboom(other: GMObject) -> void:
 
 # from objects/obj_clown/Collision_obj_clown.gml
 func _collision_obj_clown(other: GMObject) -> void:
-	if float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 0.0:
+	if not GM.runtime.level_editor:
 		GM.audio_stop_sound(A.snd_stomp)
 		GM.audio_play_sound(A.snd_stomp, 0.0, false)
 		if rot == 0.0:
@@ -447,7 +447,7 @@ func _collision_obj_mario(other: GMObject) -> void:
 
 # from objects/obj_clown/Collision_obj_pinchos.gml
 func _collision_obj_pinchos(other: GMObject) -> void:
-	if float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 0.0:
+	if not GM.runtime.level_editor:
 		GM.audio_stop_sound(Scr.scr_snd_clown_damage(self))
 		GM.audio_play_sound(Scr.scr_snd_clown_damage(self), 0.0, false)
 		enablecontrol = 0.0

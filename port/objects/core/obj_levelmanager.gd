@@ -36,7 +36,13 @@ var f_mario: float = 0.0
 var canpause: float = 0.0
 var updown: float = 0.0
 var texto_draw: String = ""
-var editor: float = 0.0
+var editor: float = 0.0:
+	set(value):
+		editor = value
+		# 同步到运行时缓存，避免地形等热点脚本每帧反复反射读取关卡管理器。
+		var rt: RuntimeLoop = GM.runtime
+		if rt != null:
+			rt.level_editor = value == 1.0
 var editor_water: float = 0.0
 var editor_sonidos: float = 0.0
 var camlock: float = 0.0
@@ -71,6 +77,8 @@ var _presentation_round_tick: int = -1
 
 # from objects/obj_levelmanager/Create_0.gml
 func _create() -> void:
+	GM.runtime.level_manager = self
+	GM.runtime.configure_level_activation(A.obj_solidtop, A.obj_deactivation, A.obj_modelbgo, A.obj_parent_sound_o)
 	spd = 0.0
 	tile = 0.0
 	fallw = 0.0
@@ -261,18 +269,20 @@ func _step_end() -> void:
 	if G.instance_deactivate == 1.0:
 		if GM.room != A.rm_editor:
 			if loop_m == 0.0:
-				GM.instance_deactivate_object(A.obj_ground2)
-				GM.instance_deactivate_object(A.obj_solidtop)
-				GM.runtime.activate_for_regions((GM.camera_get_view_x(GM.view_get_camera(0)) - 128.0), -96.0, ((GM.camera_get_view_width(GM.view_get_camera(0)) + 128.0) + 128.0), (GM.room_height + 192.0))
-				GM.instance_deactivate_object(A.obj_deactivation)
-				GM.runtime.activate_for_regions((GM.camera_get_view_x(GM.view_get_camera(0)) - 128.0), -96.0, ((GM.camera_get_view_width(GM.view_get_camera(0)) + 128.0) + 128.0), (GM.room_height + 192.0))
-				GM.instance_deactivate_object(A.obj_modelbgo)
-				GM.instance_deactivate_object(A.obj_parent_sound_o)
-				GM.runtime.activate_for_regions((GM.camera_get_view_x(GM.view_get_camera(0)) - 32.0), (GM.camera_get_view_y(GM.view_get_camera(0)) - 32.0), ((GM.camera_get_view_width(GM.view_get_camera(0)) + 32.0) + 32.0), ((GM.camera_get_view_height(GM.view_get_camera(0)) + 32.0) + 32.0))
+				# 原版脚本依次“全量休眠 → 区域唤醒”七次，最终状态等价于一次
+				# 合并更新；避免每 2 帧重复扫描网格并反复翻转数百个实例。
+				GM.runtime.refresh_level_regions(
+					GM.camera_get_view_x(GM.view_get_camera(0)) - 128.0, -96.0,
+					GM.camera_get_view_width(GM.view_get_camera(0)) + 256.0, GM.room_height + 192.0,
+					GM.camera_get_view_x(GM.view_get_camera(0)) - 32.0,
+					GM.camera_get_view_y(GM.view_get_camera(0)) - 32.0,
+					GM.camera_get_view_width(GM.view_get_camera(0)) + 64.0,
+					GM.camera_get_view_height(GM.view_get_camera(0)) + 64.0
+				)
 				loop_m = 2.0
 			loop_m -= 1.0
 	else:
-		if float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 0.0:
+		if not GM.runtime.level_editor:
 			GM.instance_activate_object(A.obj_levelmanager)
 		GM.instance_activate_object(A.obj_solidtop)
 		GM.instance_activate_object(A.obj_deactivation)

@@ -19,6 +19,8 @@ var _cls: GMClass = null
 var _isa: PackedByteArray = PackedByteArray()  ## = _cls.is_a，查询时少一层间接
 var _mv: bool = false  ## 是否已进 GM._movers（速度、重力、阻力曾被设过）
 var _active: bool = true
+## 在 RuntimeLoop._active_list 中的下标，用于 O(1) 维护活跃实例集合。
+var _active_idx: int = -1
 var _destroyed: bool = false
 var _dying: bool = false
 var _cc: int = 0  ## createCounter：阶段开始之后才创建的实例不参加该阶段

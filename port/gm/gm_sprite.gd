@@ -62,7 +62,13 @@ func _ensure_pages() -> void:
 	):
 		return
 	var img: Image = _source_image()
-	if img == null or img.get_width() != width * frames or img.get_height() != height:
+	if img == null:
+		return
+	# Android 的 ETC2/ASTC 导入会把贴图补齐到 4 像素块边界（例如岩浆条高度
+	# 38→40），也可能带导入边距。只要求源图至少覆盖逻辑画布，多出的像素在
+	# blit 时裁掉；绝不能让尺寸不等导致整条超宽贴图放弃分页，否则 GPU 只能
+	# 采样超过 8192 的原始宽条，直接出现岩浆花屏/乱码。
+	if img.get_width() < width * frames or img.get_height() < height:
 		return
 	var cols: int = maxi(1, mini(frames, int(floor(float(MAX_PAGE_WIDTH) / float(width)))))
 	var rows: int = maxi(1, int(floor(float(MAX_PAGE_HEIGHT) / float(height))))

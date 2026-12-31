@@ -71,7 +71,7 @@ static func by_editor_instance(inst: GMObject) -> EntityDef:
 	if not is_instance_valid(inst) or inst._destroyed:
 		return null
 	if inst is RegisteredEditorMarker:
-		return KoopalingEntities.resolve(by_id(inst.entity_id))
+		return by_id(inst.entity_id)
 	return by_editor_object(StringName(GM.object_get_name(inst.object_index)))
 
 

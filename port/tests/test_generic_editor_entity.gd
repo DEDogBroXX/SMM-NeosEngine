@@ -38,8 +38,8 @@ func _ready() -> void:
 	GM.game_start(A.rm_logo)
 	GM.instance_find(A.obj_persistent, 0).alarm[4] = -1.0
 	G.my1 = "Generic Editor Test"
-	_check(EditorPalettePages.total_pages() == 15, "The built-in wheel has 15 pages with the shared Koopaling page.")
-	_check_header_starts([1, 3, 4, 11])
+	_check(EditorPalettePages.total_pages() == 14, "The built-in wheel has 14 category pages.")
+	_check_header_starts([1, 3, 4, 10])
 	_register_definitions()
 	_register_palette_fixtures()
 	_enter_editor("")
@@ -87,8 +87,8 @@ func _register_palette_entity(id: StringName, category: EntityDef.Category) -> v
 
 
 func _test_palette() -> void:
-	_check(EditorPalettePages.total_pages() == 20, "Nine terrain/block entries span two of the five added pages.")
-	_check_header_starts([1, 5, 7, 15])
+	_check(EditorPalettePages.total_pages() == 19, "Nine terrain/block entries span two of the five added pages.")
+	_check_header_starts([1, 5, 7, 14])
 	_open_palette()
 	var next: GMObject = GM.instance_find(A.obj_next_before, 1)
 	next._mouse_4()
@@ -139,11 +139,11 @@ func _test_palette() -> void:
 	GM.instance_find(A.obj_erase, 0)._user_0()
 	_open_palette()
 	GM.instance_find(A.obj_btn_header_4, 0)._mouse_4()
-	_check(_wheel_page() == 15, "The category button jumps to the shifted gimmick section.")
+	_check(_wheel_page() == 14, "The category button jumps to the shifted gimmick section.")
 	next = GM.instance_find(A.obj_next_before, 1)
 	for page: int in 8:
 		next._mouse_4()
-	_check(_wheel_page() == 20, "The next button stops at the last registered page.")
+	_check(_wheel_page() == 19, "The next button stops at the last registered page.")
 	GM.instance_find(A.obj_button_close, 0)._mouse_4()
 	_tick(20)
 

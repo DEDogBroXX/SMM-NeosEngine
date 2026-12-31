@@ -27,7 +27,7 @@ func _create() -> void:
 
 # from objects/obj_ground/Step_2.gml
 func _step_end() -> void:
-	if float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 1.0:
+	if GM.runtime.level_editor:
 		_user_0()
 
 
@@ -72,7 +72,7 @@ func _collision_obj_tile_trigger(_other: GMObject) -> void:
 
 # from objects/obj_ground/Other_0.gml
 func _outside_room() -> void:
-	if GM.instance_exists(A.obj_levelmanager) and float(GM.instance_prop(A.obj_levelmanager, &"editor", 0.0)) == 1.0 and drag == 0.0:
+	if GM.instance_exists(A.obj_levelmanager) and GM.runtime.level_editor and drag == 0.0:
 		_user_2()
 		GM.instance_create(x, y, A.obj_tile_trigger)
 
