@@ -19,8 +19,6 @@ func _ready() -> void:
 	_check(TouchPlayControls.BUTTON_TEXTURES.size() == centers.size(), "Original button sprites")
 	_check(TouchPlayControls.BUTTON_FRAMES.size() == centers.size() * 2, "Original button frames")
 	for i: int in centers.size():
-		if i == TouchPlayControls.PAUSE:
-			continue
 		var expected_pos: Vector2 = centers[i] * 2.0 - Vector2(diameter, diameter)
 		var expected_size: Vector2 = Vector2(diameter * 2.0, diameter * 2.0)
 		var btn: Control = touch.get_child(i) as Control

@@ -103,10 +103,6 @@ func _layout() -> void:
 		_buttons[index].size = Vector2(w, h)
 		_buttons[index].position = Vector2(center.x * scale_x - w * 0.5, center.y * scale_y - h * 0.5)
 		_buttons[index].queue_redraw()
-	# 原版实机画面没有独立 P 虚拟圆键，暂停由游戏内左下「创作」按钮提供；
-	# 保留节点以兼容多人 HUD 避让与暂停信号契约。
-	_buttons[PAUSE].visible = false
-	_buttons[PAUSE].position = Vector2(size.x + 64.0, size.y + 64.0)
 	queue_redraw()
 
 
