@@ -119,12 +119,12 @@ func frame_src_rect(frame: int) -> Rect2:
 		_ensure_pages()
 	var f: int = _wrap_frame(frame)
 	if _pages.is_empty():
-		var x: float = float(f * width)
 		var tex: Texture2D = texture()
+		var max_frames: int = frames
 		if tex != null and tex.get_width() > 0 and tex.get_width() < width * frames:
-			# 设备纹理被截断时不要越界取样（越界会被环绕成撕裂画面）。
-			x = minf(x, float(maxi(0, tex.get_width() - width)))
-		return Rect2(x, 0.0, width, height)
+			# 设备纹理被截断时只在完整帧之间循环，避免越界环绕撕裂或定格在末帧。
+			max_frames = maxi(1, tex.get_width() / width)
+		return Rect2(float((f % max_frames) * width), 0.0, width, height)
 	var local: int = f % _page_frames
 	var col: int = local % _page_cols
 	var row: int = int(floor(float(local) / float(_page_cols)))

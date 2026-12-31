@@ -99,6 +99,7 @@ func _mouse_4() -> void:
 		and (not GM.instance_exists(A.obj_settings_panel))
 		and rot1 == 0.0
 		and rot2 == 0.0
+		and editor != null
 		and editor.rot1 == 0.0
 		and editor.rot2 == 0.0
 	):

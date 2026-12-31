@@ -268,15 +268,21 @@ func _finish_release(id: int) -> void:
 	if release is InputEventKey:
 		var key: int = legacy_keycode(release)
 		if key > 0:
+			var was_down: bool = _key_down[key] != 0
 			_physical_keys[key] = 0
 			if _virtual_counts[key] == 0:
 				_key_down[key] = 0
 				_key_pend_press[key] = 0
+				if was_down:
+					_key_pend_release[key] = 1
 	elif release is InputEventMouseButton:
 		var button: int = _mouse_button(release.button_index)
 		if button != 0:
+			var was_down: bool = _mb_down[button] != 0
 			_mb_down[button] = 0
 			_mb_pend_press[button] = 0
+			if was_down:
+				_mb_pend_release[button] = 1
 
 
 ## Input edges remain stable throughout the tick.

@@ -181,7 +181,7 @@ func open_course_world_from_intro(section: String = "hub") -> void:
 	var target: String = section if not section.is_empty() else "hub"
 	if GM.room == A.rm_title:
 		close_panels()
-		show_course_world(target)
+		show_course_world(target, true)
 		return
 	_pending_course_world_section = target
 	GM.run_at_next_tick(func() -> void: GM.room_goto(A.rm_title))
@@ -216,10 +216,10 @@ func play_course_world_level(
 	GM.room_goto(A.rm_guardabot_play)
 	return true
 
-func show_course_world(initial_section: String = "hub") -> bool:
+func show_course_world(initial_section: String = "hub", allow_pixel_mode: bool = false) -> bool:
 	if _panel != null or _settings != null:
 		return false
-	if not _panels_enabled():
+	if not (allow_pixel_mode or _panels_enabled()):
 		return false
 	var panel: HdCourseWorld = COURSE_WORLD.instantiate() as HdCourseWorld
 	panel.open_initial_section(initial_section)
@@ -423,7 +423,7 @@ func _physics_process(_delta: float) -> void:
 	if not _pending_course_world_section.is_empty() and GM.room == A.rm_title and _panel == null and _settings == null:
 		var target_section: String = _pending_course_world_section
 		_pending_course_world_section = ""
-		show_course_world(target_section)
+		show_course_world(target_section, true)
 	_update_touch()
 
 func _unhandled_input(event: InputEvent) -> void:

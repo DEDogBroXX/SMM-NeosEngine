@@ -6,6 +6,7 @@ const SUPPORTED_EXTENSIONS: Array[String] = [".swe", ".json"]
 const INVALID_TITLE_CHARS: String = "/\\:*?\"<>|"
 
 static var _pending_callback: Callable = Callable()
+static var _dialog_token: int = 0
 
 
 static func _is_content_uri(path: String) -> bool:
@@ -127,13 +128,15 @@ static func can_choose_file() -> bool:
 static func choose_file(on_chosen: Callable) -> bool:
 	if not can_choose_file():
 		return false
+	_dialog_token += 1
 	_pending_callback = on_chosen
+	var token: int = _dialog_token
 	var filters: PackedStringArray = PackedStringArray()
 	if not OS.has_feature("android"):
 		filters.append("*.swe ; SMM:WE level")
 		filters.append("*.smmne.json,*.openwe.json,*.json ; SMM:NE level")
 	var handler: Callable = func(status: bool, paths: PackedStringArray, _filter: Variant = null) -> void:
-		_on_dialog_closed(status, paths)
+		_on_dialog_closed(status, paths, token)
 	DisplayServer.file_dialog_show(
 		Locale.tr_key(&"level_import.choose"), "", "", false,
 		DisplayServer.FILE_DIALOG_MODE_OPEN_FILE, filters, handler
@@ -141,12 +144,24 @@ static func choose_file(on_chosen: Callable) -> bool:
 	return true
 
 
-static func _on_dialog_closed(status: bool, paths: PackedStringArray) -> void:
+static func cancel_choose_file() -> void:
+	_dialog_token += 1
+	_pending_callback = Callable()
+
+
+static func _on_dialog_closed(status: bool, paths: PackedStringArray, token: int) -> void:
+	if token != _dialog_token:
+		return
+	_dialog_token += 1
 	var callback: Callable = _pending_callback
 	_pending_callback = Callable()
-	if callback.is_valid():
-		var path: String = paths[0] if status and not paths.is_empty() else ""
-		callback.call(path)
+	if not callback.is_valid():
+		return
+	var target: Object = callback.get_object()
+	if target != null and not is_instance_valid(target):
+		return
+	var path: String = paths[0] if status and not paths.is_empty() else ""
+	callback.call(path)
 
 
 static func _unused_filename(directory: String, title: String) -> String:

@@ -77,13 +77,23 @@ static func _capture_settings(first_save: bool) -> Dictionary:
 	var start: GMObject = GM.instance_find(A.obj_ground2, 0)
 	var goal: GMObject = GM.instance_find(A.obj_ground3, 0)
 	var water: GMObject = GM.instance_find(A.obj_card_bout, 0)
+	var previous_settings: Dictionary = _loaded.get("settings", {}) if _loaded.get("settings") is Dictionary else {}
+	var leveltime: float = 300.0
+	if manager != null and manager.leveltime != null and is_finite(float(manager.leveltime)):
+		leveltime = float(manager.leveltime)
+	elif previous_settings.has("cronometro") and is_finite(float(previous_settings["cronometro"])):
+		leveltime = float(previous_settings["cronometro"])
 	return {
 		"user": G.config.legacy_profile_author(), "etiqueta1": G.editor.tag_one if first_save else G.editor.loaded_tag_one,
 		"etiqueta2": G.editor.tag_two if first_save else G.editor.loaded_tag_two,
-		"apariencia": G.level.game_style, "entorno": G.level.theme, "cronometro": manager.leveltime,
+		"apariencia": G.level.game_style, "entorno": G.level.theme, "cronometro": leveltime,
 		"autoavance": G.level.autoscroll_speed, "modo_noche": G.level.night_mode,
-		"ground2": start.y, "ground3_x": goal.x, "ground3_y": goal.y, "size": GM.room_width,
-		"water_level": water.pos_y, "water_level_limit": water.pos_y_limit,
+		"ground2": start.y if start != null else float(previous_settings.get("ground2", 0.0)),
+		"ground3_x": goal.x if goal != null else float(previous_settings.get("ground3_x", GM.room_width - 32.0)),
+		"ground3_y": goal.y if goal != null else float(previous_settings.get("ground3_y", 0.0)),
+		"size": GM.room_width,
+		"water_level": water.pos_y if water != null else float(previous_settings.get("water_level", 0.0)),
+		"water_level_limit": water.pos_y_limit if water != null else float(previous_settings.get("water_level_limit", 0.0)),
 		"water_level_speed": G.level.water_speed,
 		"date": date, "time": time, "condiciones": G.level.clear_condition_enabled,
 		"condiciones_type": G.level.clear_condition_type,

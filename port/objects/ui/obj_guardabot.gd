@@ -190,6 +190,7 @@ func _open_import_dialog() -> void:
 
 func _alarm_1() -> void:
 	import_dialog_open = false
+	LevelImport.cancel_choose_file()
 
 
 func _on_import_file_chosen(path: String) -> void:

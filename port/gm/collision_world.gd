@@ -59,7 +59,8 @@ func clear() -> void:
 
 
 static func _key(gx: int, gy: int) -> int:
-	return ((gx + 32768) & 0xFFFF) | (((gy + 32768) & 0xFFFF) << 16)
+	# 32-bit lanes avoid wrapping far-away cells into the same grid key.
+	return ((gx + 32768) & 0xFFFFFFFF) | (((gy + 32768) & 0xFFFFFFFF) << 32)
 
 
 func remove(inst: GMObject) -> void:
@@ -204,9 +205,8 @@ func rectangle(me: GMObject, x1: float, y1: float, x2: float, y2: float, obj: Va
 				best = inst
 		return best
 	for gy: int in range(gy0, gy1 + 1):
-		var ky: int = ((gy + 32768) & 0xFFFF) << 16
 		for gx: int in range(gx0, gx1 + 1):
-			var c: Variant = grid.get(((gx + 32768) & 0xFFFF) | ky)
+			var c: Variant = grid.get(_key(gx, gy))
 			if c == null:
 				continue
 			var cell: Array[GMObject] = c
@@ -273,6 +273,8 @@ func point_test(inst: GMObject, px: float, py: float, prec: bool) -> bool:
 		return false
 	if not prec or inst._colcheck == COL_BOX or inst._mask_spr.masks.is_empty():
 		return true
+	if absf(inst.image_xscale) < 0.0001 or absf(inst.image_yscale) < 0.0001:
+		return false
 	var s: GMSprite = inst._mask_spr
 	var img: int = s.wrap_mask_index(floori(inst.image_index))
 	var ix: float = _compatibility.gm_round(inst.x) - 0.5
@@ -490,6 +492,11 @@ func _precise_pair(a: GMObject, ax: float, ay: float, al: float, at: float, ar: 
 					continue
 				return true
 		return false
+	if (
+		absf(a.image_xscale) < 0.0001 or absf(a.image_yscale) < 0.0001
+		or absf(b.image_xscale) < 0.0001 or absf(b.image_yscale) < 0.0001
+	):
+		return false
 	var ivx1: float = 1.0 / a.image_xscale
 	var ivy1: float = 1.0 / a.image_yscale
 	var ivx2: float = 1.0 / b.image_xscale
@@ -559,6 +566,8 @@ func _line_test(inst: GMObject, x1: float, y1: float, x2: float, y2: float, prec
 		return false
 	if not prec or inst._colcheck == COL_BOX or inst._mask_spr.masks.is_empty():
 		return true
+	if absf(inst.image_xscale) < 0.0001 or absf(inst.image_yscale) < 0.0001:
+		return false
 	var s: GMSprite = inst._mask_spr
 	var img: int = s.wrap_mask_index(floori(inst.image_index))
 	var xl: float = _compatibility.gm_round(x1)
@@ -573,6 +582,8 @@ func _line_test(inst: GMObject, x1: float, y1: float, x2: float, y2: float, prec
 	var py: float = _compatibility.gm_round(inst.y) - 0.5
 	var sx: float = inst.image_xscale
 	var sy: float = inst.image_yscale
+	if absf(sx) < 0.0001 or absf(sy) < 0.0001:
+		return false
 	if absf(xr - xl) >= absf(yr - yl):
 		if xr < xl:
 			var t0: float = xr
