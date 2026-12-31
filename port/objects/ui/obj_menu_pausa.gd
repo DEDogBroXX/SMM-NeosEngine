@@ -88,19 +88,23 @@ func _create() -> void:
 			inst.type = 2.0
 			inst.text = Scr.scr_language(inst, 161.0)
 			inst.sprite_index = A.spr_bt_parent
+		_tas_button(159.0)
 	else:
 		GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 255.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 94.0), A.obj_pausa_button)
 		for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 255.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 120.0), A.obj_pausa_button)):
 			inst.type = 2.0
 			inst.text = Scr.scr_language(inst, 161.0)
 			inst.sprite_index = A.spr_bt_parent
+		_tas_button(146.0)
 	for inst in GM.with_list(GM.instance_create((GM.camera_get_view_x(GM.view_get_camera(0)) + 352.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 183.0), A.obj_settings_button)):
 		inst.image_index = 2.0
 		inst.x = (GM.camera_get_view_x(GM.view_get_camera(0)) + 352.0)
 		inst.y = (GM.camera_get_view_y(GM.view_get_camera(0)) + 183.0)
 		inst.depth = -17.0
 	# obj_skip_control is referenced by the source but absent from the project resources.
-	if GM.instance_exists(A.obj_persistent):
+	# 编辑器里已有全局光标（创作按钮与放置逻辑依赖它存在），重复创建会让
+	# “继续”时的统一销毁把编辑器光标一并删掉，创作按钮就此消失。
+	if GM.instance_exists(A.obj_persistent) and not GM.instance_exists(A.obj_cursor):
 		if persistent.modo_android == 0.0:
 			GM.instance_create((x + 100.0), (y + 100.0), A.obj_cursor)
 		else:
@@ -132,7 +136,9 @@ func _user_0() -> void:
 	GM.instance_activate_all()
 	if GM.sprite_exists(back):
 		GM.sprite_delete(back)
-	if not (_has_native_panel and GM.room == A.rm_editor) and GM.instance_exists(A.obj_cursor):
+	# rm_editor 的光标是编辑器本体（创作按钮绘制依赖它），继续时必须保留；
+	# 普通关卡的暂停光标按原版逻辑销毁。
+	if GM.room != A.rm_editor and GM.instance_exists(A.obj_cursor):
 		for inst in GM.with_list(A.obj_cursor):
 			inst.instance_destroy()
 	if not GM.instance_exists(A.obj_deadmario):
@@ -364,6 +370,23 @@ func _keypress_13() -> void:
 	if not GM.instance_exists(A.obj_settings_panel):
 		_user_0()
 
+
+
+## TAS 工具：先恢复模拟（暂停时实例全部被冻结，无法录制/回放），再打开面板。
+## 在暂停菜单按钮列表末尾追加 TAS 工具入口。
+func _tas_button(offset_y: float) -> void:
+	for inst in GM.with_list(GM.instance_create(
+		(GM.camera_get_view_x(GM.view_get_camera(0)) + 255.0),
+		(GM.camera_get_view_y(GM.view_get_camera(0)) + offset_y), A.obj_pausa_button
+	)):
+		inst.type = 3.0
+		inst.text = Locale.tr_key(&"tas.pause_menu")
+		inst.sprite_index = A.spr_bt_parent
+
+
+func _user_3() -> void:
+	_user_0()
+	NativeUI.show_tas()
 
 
 func resume_level() -> void:

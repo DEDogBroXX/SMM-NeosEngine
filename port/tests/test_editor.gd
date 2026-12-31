@@ -201,6 +201,29 @@ func test_play() -> void:
 	ok(cursor.anim_top == 0.0 and cursor.cont_panel_top == 0.0, "the revealed palette settles at its exact endpoint")
 
 
+## 回归：编辑器试玩中暂停→继续，编辑器光标与左下创作按钮必须保留。
+func test_pause_in_playtest() -> void:
+	ok(GM.instance_exists(A.obj_cursor), "editor cursor exists before playtest pause")
+	var toggle = first(A.obj_creator_jugar_editar)
+	toggle._user_2()
+	ticks(100)
+	ok(first(A.obj_levelmanager).editor == 0.0, "playtest active before pause")
+	var cam_x: float = GM.camera_get_view_x(GM.view_get_camera(0))
+	var cam_y: float = GM.camera_get_view_y(GM.view_get_camera(0))
+	var menu = GM.instance_create(cam_x + 239.0, cam_y, A.obj_menu_pausa)
+	ok(menu != null, "pause menu opens in editor playtest")
+	ok(GM.instance_number(A.obj_cursor) == 1, "pause must not duplicate the editor cursor")
+	menu._gm_draw()
+	menu._user_0()
+	ok(not GM.instance_exists(A.obj_menu_pausa), "resume closes pause menu")
+	ok(GM.instance_exists(A.obj_cursor), "resume keeps the editor cursor alive")
+	ok(GM.instance_exists(A.obj_creator_jugar_editar), "create button object survives resume")
+	toggle.return_to_editor()
+	ticks(100)
+	ok(first(A.obj_levelmanager).editor == 1.0, "back to editor after pause roundtrip")
+	ok(GM.instance_exists(A.obj_cursor), "editor cursor still alive after returning")
+
+
 func _test_playtest_spawn_platform() -> void:
 	var marker: GMObject = first(A.obj_mario_editor)
 	var start: Vector2 = Vector2(marker.x, marker.y)
@@ -290,6 +313,7 @@ func _ready() -> void:
 	ok(GM.instance_exists(A.obj_goomba_res), "mouse places resource")
 	if GM.instance_exists(A.obj_goomba_res):
 		test_play()
+		test_pause_in_playtest()
 		test_save()
 	test_compat()
 	_test_legacy_overwrite()

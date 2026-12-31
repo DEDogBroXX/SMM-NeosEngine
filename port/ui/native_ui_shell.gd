@@ -134,13 +134,20 @@ func show_pause(resume: Callable, restart: Callable, leave: Callable) -> bool:
 
 
 func _open_tas_from_pause() -> void:
+	# 原版暂停菜单会冻结全部实例（instance_deactivate_all），TAS 录制/回放
+	# 需要模拟继续跑，因此先走一次“继续”再打开工具面板。
+	if _panel is NativePausePanel:
+		(_panel as NativePausePanel).resume_requested.emit()
+		show_tas()
+		return
 	close_panels()
 	show_tas()
 
 
 ## TAS 工具面板：录制 / 回放 / 逐帧 / 快照 / 导入导出。
+## 调试工具不依赖 HD 原生皮肤开关，原版像素 UI 下同样可用。
 func show_tas() -> bool:
-	if not _panels_enabled() or _panel != null or _settings != null:
+	if _panel != null or _settings != null:
 		return false
 	var panel: TasPanel = TAS_PANEL.new() as TasPanel
 	panel.dismissed.connect(close_panels)
@@ -550,6 +557,8 @@ func _update_touch() -> void:
 	var single_ok: bool = playable and level != null and level.editor == 0.0
 	var mp_ok: bool = active and is_multiplayer_match_active()
 	_touch.visible = (single_ok or mp_ok) and _panel == null and _settings == null
+	if _touch.visible:
+		_touch.pause_button_hidden = is_multiplayer_match_active()
 
 func _update_layout() -> void:
 	var area: Rect2 = Rect2(Vector2.ZERO, _root.size)

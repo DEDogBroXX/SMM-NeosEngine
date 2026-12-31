@@ -71,6 +71,9 @@ func _mouse_4() -> void:
 					if G.postnivel != 0.0:
 						G.postnivel = 0.0
 					c_button = 16777215.0
+			3.0:
+				image_index = 1.0
+				c_button = 16777215.0
 		alarm[1] = 6.0
 
 

@@ -53,6 +53,12 @@ const BUTTON_FRAMES: Array[Rect2i] = [
 	Rect2i(16, 16, 32, 32), Rect2i(80, 16, 32, 32),  # B
 ]
 
+## 多人对战中右上角由 HUD 网络徽章占用，P 键需要让位隐藏。
+var pause_button_hidden: bool = false:
+	set(value):
+		if pause_button_hidden != value:
+			pause_button_hidden = value
+			_layout()
 var _buttons: Array[_TouchButton] = []
 var _contacts: Dictionary[int, int] = {}
 
@@ -102,6 +108,11 @@ func _layout() -> void:
 		var center: Vector2 = ORIGINAL_CENTERS[index]
 		_buttons[index].size = Vector2(w, h)
 		_buttons[index].position = Vector2(center.x * scale_x - w * 0.5, center.y * scale_y - h * 0.5)
+		if index == PAUSE and pause_button_hidden:
+			_buttons[index].visible = false
+			_buttons[index].position = Vector2(size.x + 64.0, size.y + 64.0)
+		else:
+			_buttons[index].visible = true
 		_buttons[index].queue_redraw()
 	queue_redraw()
 
