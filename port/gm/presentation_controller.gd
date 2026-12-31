@@ -31,9 +31,13 @@ var _instance_canvas_items: Array[RID] = []
 var _instance_offsets: Array[Vector2] = []
 var _instance_subpixels: Array[Vector2] = []
 var _instance_camera_fixed: Array[bool] = []
+var _instance_last_offsets: Array[Vector2] = []
 var _layer_canvas_items: Array[RID] = []
 var _layer_offsets: Array[Vector2] = []
 var _layer_camera_fixed: Array[bool] = []
+var _layer_last_offsets: Array[Vector2] = []
+var _actor_last_offset: Vector2 = Vector2.ZERO
+var _has_actor_last_offset: bool = false
 var _layer_history: Dictionary = {}
 var _actor_previous: Vector2 = Vector2.ZERO
 var _actor_current: Vector2 = Vector2.ZERO
@@ -158,9 +162,13 @@ func _present_interpolation() -> void:
 	_displayed_actor = _actor_previous.lerp(_actor_current, fraction)
 	var cam: Vector2 = _camera_previous.lerp(_camera_current, fraction)
 	_displayed_camera = cam
-	var actor_transform: Transform2D = Transform2D(0.0, actor_offset)
-	RenderingServer.canvas_item_set_transform(_actor_canvas_item, actor_transform)
-	_renderer.set_sprite_shadow_offset(_actor_canvas_item, actor_transform)
+	var shadows: bool = sprite_shadows_enabled()
+	if shadows or not _has_actor_last_offset or _actor_last_offset != actor_offset:
+		var actor_transform: Transform2D = Transform2D(0.0, actor_offset)
+		RenderingServer.canvas_item_set_transform(_actor_canvas_item, actor_transform)
+		_renderer.set_sprite_shadow_offset(_actor_canvas_item, actor_transform)
+		_actor_last_offset = actor_offset
+		_has_actor_last_offset = true
 
 	var camera_offset: Vector2 = cam - _tick_camera
 	for i: int in _instance_offsets.size():
@@ -169,12 +177,20 @@ func _present_interpolation() -> void:
 			if _instance_camera_fixed[i]
 			else _instance_offsets[i] * (1.0 - fraction) + _instance_subpixels[i]
 		)
-		var transform: Transform2D = Transform2D(0.0, offset)
-		RenderingServer.canvas_item_set_transform(_instance_canvas_items[i], transform)
-		_renderer.set_sprite_shadow_offset(_instance_canvas_items[i], transform)
+		if shadows or i >= _instance_last_offsets.size() or _instance_last_offsets[i] != offset:
+			var transform: Transform2D = Transform2D(0.0, offset)
+			RenderingServer.canvas_item_set_transform(_instance_canvas_items[i], transform)
+			_renderer.set_sprite_shadow_offset(_instance_canvas_items[i], transform)
+			if i >= _instance_last_offsets.size():
+				_instance_last_offsets.resize(_instance_offsets.size())
+			_instance_last_offsets[i] = offset
 	for i: int in _layer_offsets.size():
 		var offset: Vector2 = camera_offset if _layer_camera_fixed[i] else _layer_offsets[i] * (1.0 - fraction)
-		RenderingServer.canvas_item_set_transform(_layer_canvas_items[i], Transform2D(0.0, offset))
+		if i >= _layer_last_offsets.size() or _layer_last_offsets[i] != offset:
+			RenderingServer.canvas_item_set_transform(_layer_canvas_items[i], Transform2D(0.0, offset))
+			if i >= _layer_last_offsets.size():
+				_layer_last_offsets.resize(_layer_offsets.size())
+			_layer_last_offsets[i] = offset
 	_renderer.apply_world_transform(cam)
 	if start_us != 0:
 		if presentation_frame_ms.size() >= MAX_PROFILE_SAMPLES:
@@ -197,10 +213,13 @@ func track_actor(actor: GMObject) -> void:
 	_instance_offsets.clear()
 	_instance_subpixels.clear()
 	_instance_camera_fixed.clear()
+	_instance_last_offsets.clear()
+	_has_actor_last_offset = false
 	for item: RID in _layer_canvas_items:
 		RenderingServer.canvas_item_clear(item)
 	_layer_offsets.clear()
 	_layer_camera_fixed.clear()
+	_layer_last_offsets.clear()
 	_layer_history.clear()
 	_presentation_camera_history.clear()
 	if actor == null:

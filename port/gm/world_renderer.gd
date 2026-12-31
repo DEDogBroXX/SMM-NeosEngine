@@ -88,6 +88,7 @@ var _app_node: Node2D = null
 var _ci_app: RID = RID()
 var _blend_mode: int = BM_NORMAL
 var _mat_blend: Dictionary = {}
+var _mat_blend_rids: Array[RID] = []
 var _seg_pool: Array[RID] = []
 var _seg_used: int = 0
 var _ci_root: RID = RID()
@@ -151,6 +152,7 @@ func dispose() -> void:
 	_palette_tint_material = null
 	_palette_tint_on = false
 	_mat_blend.clear()
+	_mat_blend_rids.clear()
 	_compatibility = null
 	if _ci_world.is_valid():
 		RenderingServer.free_rid(_ci_world)
@@ -327,18 +329,18 @@ func draw_sprite_ext(
 		_has_sprite_anchor = true
 	var s: GMSprite = _sprites[spr]
 	var f: int = sprite_frame(s, subimg)
-	var tex: Texture2D = s.frame_texture(f)
-	if tex == null:
+	var rid: RID = s.frame_rid(f)
+	if not rid.is_valid():
 		return
-	var src: Rect2 = s.frame_src_rect(f)
+	var src: Rect2 = s.frame_rect(f)
 	if xs == 1.0 and ys == 1.0 and rot == 0.0:
 		_draw_sprite_region(
-			tex.get_rid(), Rect2(px - s.xo, py - s.yo, s.width, s.height), src, _compatibility.gm_color(col, alpha)
+			rid, Rect2(px - s.xo, py - s.yo, s.width, s.height), src, _compatibility.gm_color(col, alpha)
 		)
 	else:
 		var transform: Transform2D = Transform2D(-deg_to_rad(rot), Vector2(xs, ys), 0.0, Vector2(px, py))
 		_draw_sprite_region(
-			tex.get_rid(), Rect2(-s.xo, -s.yo, s.width, s.height), src, _compatibility.gm_color(col, alpha), transform
+			rid, Rect2(-s.xo, -s.yo, s.width, s.height), src, _compatibility.gm_color(col, alpha), transform
 		)
 
 
@@ -766,13 +768,16 @@ func gpu_get_blendmode() -> int:
 
 func _current_material() -> RID:
 	if _blend_mode != BM_NORMAL:
-		if not _mat_blend.has(_blend_mode):
-			var cm: CanvasItemMaterial = CanvasItemMaterial.new()
-			cm.blend_mode = (
-				CanvasItemMaterial.BLEND_MODE_SUB if _blend_mode == BM_SUBTRACT else CanvasItemMaterial.BLEND_MODE_ADD
-			)
-			_mat_blend[_blend_mode] = cm
-		return (_mat_blend[_blend_mode] as CanvasItemMaterial).get_rid()
+		if _mat_blend_rids.size() <= _blend_mode or not _mat_blend_rids[_blend_mode].is_valid():
+			if not _mat_blend.has(_blend_mode):
+				var cm: CanvasItemMaterial = CanvasItemMaterial.new()
+				cm.blend_mode = (
+					CanvasItemMaterial.BLEND_MODE_SUB if _blend_mode == BM_SUBTRACT else CanvasItemMaterial.BLEND_MODE_ADD
+				)
+				_mat_blend[_blend_mode] = cm
+			_mat_blend_rids.resize(_blend_mode + 1)
+			_mat_blend_rids[_blend_mode] = (_mat_blend[_blend_mode] as CanvasItemMaterial).get_rid()
+		return _mat_blend_rids[_blend_mode]
 	if _shader_on:
 		return _shader_materials[_shader_id].get_rid()
 	if _palette_tint_on and _palette_tint_material != null:

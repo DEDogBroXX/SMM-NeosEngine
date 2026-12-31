@@ -32,6 +32,8 @@ var _pages: Array[Texture2D] = []
 var _page_cols: int = 0
 var _page_frames: int = 0
 var _pages_tried: bool = false
+var _frame_rids: Array[RID] = []
+var _frame_rects: Array[Rect2] = []
 
 
 func texture() -> Texture2D:
@@ -131,6 +133,47 @@ func frame_src_rect(frame: int) -> Rect2:
 	return Rect2(col * width, row * height, width, height)
 
 
+## 每帧绘制都会查询帧纹理 RID 与源矩形；首次使用时一次性缓存，避免每帧
+## 重复做纹理 RID 转换、除法与 Rect2 构造（关卡内每帧可达数百次）。
+func frame_rid(frame: int) -> RID:
+	if _frame_rids.is_empty():
+		_build_frame_cache()
+	var f: int = _wrap_frame(frame)
+	return _frame_rids[mini(f, _frame_rids.size() - 1)]
+
+
+func frame_rect(frame: int) -> Rect2:
+	if _frame_rects.is_empty():
+		_build_frame_cache()
+	var f: int = _wrap_frame(frame)
+	return _frame_rects[mini(f, _frame_rects.size() - 1)]
+
+
+func _build_frame_cache() -> void:
+	if not _pages_tried:
+		_ensure_pages()
+	var count: int = maxi(1, frames)
+	var base_rid: RID = texture().get_rid() if texture() != null else RID()
+	var max_frames: int = count
+	if _pages.is_empty():
+		var tex: Texture2D = texture()
+		if tex != null and tex.get_width() > 0 and tex.get_width() < width * count:
+			max_frames = maxi(1, tex.get_width() / width)
+	_frame_rids.resize(count)
+	_frame_rects.resize(count)
+	for f: int in range(count):
+		if _pages.is_empty():
+			_frame_rids[f] = base_rid
+			_frame_rects[f] = Rect2(float((f % max_frames) * width), 0.0, width, height)
+		else:
+			var page: int = mini(int(floor(float(f) / float(_page_frames))), _pages.size() - 1)
+			_frame_rids[f] = _pages[page].get_rid()
+			var local: int = f % _page_frames
+			var col: int = local % _page_cols
+			var row: int = int(floor(float(local) / float(_page_cols)))
+			_frame_rects[f] = Rect2(col * width, row * height, width, height)
+
+
 func set_texture(t: Texture2D) -> void:
 	_tex = t
 	_tex_tried = true
@@ -138,6 +181,8 @@ func set_texture(t: Texture2D) -> void:
 	_page_cols = 0
 	_page_frames = 0
 	_pages_tried = true
+	_frame_rids.clear()
+	_frame_rects.clear()
 
 
 func update_cull_radius() -> void:

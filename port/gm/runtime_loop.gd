@@ -42,6 +42,8 @@ var _l_mouse: Array[GMObject] = []
 var _l_key: Array[GMObject] = []
 var _l_other: Array[GMObject] = []
 var _l_anim_end: Array[GMObject] = []
+## 复用碰撞对去重表，避免每帧分配 Dictionary 与 Vector3i 键
+var _fired_pairs: Dictionary = {}
 
 var _compatibility: GMCompatibility
 var _collision: CollisionWorld
@@ -141,6 +143,7 @@ func dispose() -> void:
 	_l_key.clear()
 	_l_other.clear()
 	_l_anim_end.clear()
+	_fired_pairs.clear()
 	room_code.clear()
 	room_inst_code.clear()
 	room_setup.clear()
@@ -574,9 +577,17 @@ func instance_deactivate_object(obj: Variant) -> void:
 			if inst._active and not inst._destroyed:
 				_flip(inst, false)
 	elif id >= 0 and id < _compatibility.classes.size():
+		# 关卡管理器每 2 帧会对多个类做全量休眠；内联 _flip 避免上千次 GDScript 函数调用。
 		for inst: GMObject in _pools[id]:
-			if inst._active and not inst._destroyed:
-				_flip(inst, false)
+			if not inst._active or inst._destroyed:
+				continue
+			inst._active = false
+			var oi: int = inst.object_index
+			if _tmp_cnt[oi] == 0:
+				_tmp_touched.append(oi)
+			_tmp_cnt[oi] += 1
+			if not inst._in_grid:
+				_inactive_nogrid[inst] = true
 	_flip_commit(false)
 
 
@@ -595,8 +606,15 @@ func instance_activate_object(obj: Variant) -> void:
 				_flip(inst, true)
 	elif id >= 0 and id < _compatibility.classes.size():
 		for inst: GMObject in _pools[id]:
-			if not inst._active and not inst._destroyed:
-				_flip(inst, true)
+			if inst._active or inst._destroyed:
+				continue
+			inst._active = true
+			var oi: int = inst.object_index
+			if _tmp_cnt[oi] == 0:
+				_tmp_touched.append(oi)
+			_tmp_cnt[oi] += 1
+			if not inst._in_grid:
+				_inactive_nogrid.erase(inst)
 	_flip_commit(true)
 
 
@@ -605,14 +623,27 @@ func instance_deactivate_all(notme: bool, me: GMObject) -> void:
 	for inst: GMObject in instances:
 		if not inst._active or inst._destroyed or (notme and inst == me):
 			continue
-		_flip(inst, false)
+		inst._active = false
+		var oi: int = inst.object_index
+		if _tmp_cnt[oi] == 0:
+			_tmp_touched.append(oi)
+		_tmp_cnt[oi] += 1
+		if not inst._in_grid:
+			_inactive_nogrid[inst] = true
 	_flip_commit(false)
 
 
 func instance_activate_all() -> void:
 	for inst: GMObject in instances:
-		if not inst._active and not inst._destroyed:
-			_flip(inst, true)
+		if inst._active or inst._destroyed:
+			continue
+		inst._active = true
+		var oi: int = inst.object_index
+		if _tmp_cnt[oi] == 0:
+			_tmp_touched.append(oi)
+		_tmp_cnt[oi] += 1
+		if not inst._in_grid:
+			_inactive_nogrid.erase(inst)
 	_flip_commit(true)
 
 
@@ -800,13 +831,21 @@ func step_once(automatic_presentation: bool = false) -> void:
 
 
 # gdlint:enable=max-returns
+static func _compare_uid(p: GMObject, q: GMObject) -> bool:
+	return p._uid < q._uid
+
+
 func _run_list(list: Array[GMObject], method: StringName) -> void:
 	var c: int = _create_counter
 	_create_counter += 1
 	for inst: GMObject in list:
 		if inst._cc > c or inst._destroyed or not inst._active:
 			continue
-		if not inst.has_method(method):
+		var cls: GMClass = inst._cls
+		if cls.scanned:
+			if not cls.methods.has(method):
+				continue
+		elif not inst.has_method(method):
 			continue
 		other = inst
 		if inst._has_actor_context:
@@ -1014,7 +1053,8 @@ func _phase_collision() -> void:
 	if _l_coll.is_empty():
 		return
 	var c: int = _phase_begin()
-	var fired: Dictionary = {}
+	var fired: Dictionary = _fired_pairs
+	fired.clear()
 	for a: GMObject in _l_coll:
 		if a._cc > c or a._destroyed or not a._active:
 			continue
@@ -1036,7 +1076,7 @@ func _phase_collision() -> void:
 			if cands.is_empty():
 				continue
 			if cands.size() > 1:
-				cands.sort_custom(func(p: GMObject, q: GMObject) -> bool: return p._uid < q._uid)
+				cands.sort_custom(_compare_uid)
 			for b: GMObject in cands:
 				if a._bb_dirty:
 					a._bb_update()
@@ -1046,7 +1086,7 @@ func _phase_collision() -> void:
 					continue
 				if not _coll_most_specific(a._cls, b._cls, target):
 					continue
-				var key: Vector3i = Vector3i(a._uid, b._uid, target)
+				var key: int = (a._uid << 40) | (b._uid << 10) | (target & 1023)
 				if fired.has(key):
 					continue
 				fired[key] = true
@@ -1059,7 +1099,7 @@ func _phase_collision() -> void:
 					ctx_a._exit_actor_context()
 				for hb: Array in b._cls.collisions:
 					if a._cls.is_a[hb[0]] != 0 and _coll_most_specific(b._cls, a._cls, hb[0]):
-						var key2: Vector3i = Vector3i(b._uid, a._uid, hb[0])
+						var key2: int = (b._uid << 40) | (a._uid << 10) | (int(hb[0]) & 1023)
 						if not fired.has(key2):
 							fired[key2] = true
 							other = a
@@ -1195,6 +1235,7 @@ func reset_for_test() -> void:
 	_particles.reset()
 	_movers.clear()
 	_inactive_nogrid.clear()
+	_fired_pairs.clear()
 	_lists_dirty = true
 	_pending_room = -1
 	room = -1

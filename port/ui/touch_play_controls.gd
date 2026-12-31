@@ -12,24 +12,51 @@ const SOURCE_BASE: int = 1000
 const DIR_VECTORS: Array[Vector2] = [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]
 const LATIN_FONT: Font = preload("res://assets/fonts/MARIOMAKER.otf")
 const PAUSE_SHEET: Texture2D = preload("res://assets/sprites/spr_nkey_pause.png")
-const PAUSE_REF_HEIGHT: float = 216.0
 const PAUSE_ICON_SIZE: float = 16.0
-const PAUSE_DRAW_SIZE: float = 20.0
-const PAUSE_MARGIN: float = 0.045
-const RING_IDLE: Color = Color(1.0, 1.0, 1.0, 0.42)
+
+## 1:1 SMM:WE 3.6.0 原版 Android 虚拟按键矩形（obj_persistent Other_12 / Other_13
+## 的 virtual_key_add 参数，单位为 384×216 逻辑像素；原版运行时乘 s=filter+1）。
+## 顺序与 LABELS 对齐：0..3 方向，4=BR 冲刺锁，5=A 跳，6=AL 旋转跳，7=暂停，8=B 抓/投。
+const ORIGINAL_KEYS: Array[Rect2] = [
+	Rect2(-6.0, 138.0, 48.0, 32.0),   # ◀   mobile_keys[2]
+	Rect2(59.0, 138.0, 48.0, 32.0),   # ▶   mobile_keys[3]
+	Rect2(34.0, 102.0, 32.0, 48.0),   # ▲   mobile_keys[0]
+	Rect2(34.0, 158.0, 32.0, 48.0),   # ▼   mobile_keys[1]
+	Rect2(318.0, 118.0, 32.0, 32.0),  # BR  mobile_keys[8]
+	Rect2(300.0, 158.0, 32.0, 32.0),  # A   mobile_keys[4]
+	Rect2(340.0, 176.0, 32.0, 32.0),  # AL  mobile_keys[5]
+	Rect2(184.0, 193.0, 16.0, 16.0),  # P   mobile_keys[7]
+	Rect2(337.0, 35.0, 36.0, 51.0),   # B   mobile_keys[6]
+]
+
+## 原版 SM4J 画风对应的虚拟按键矩形（obj_persistent Other_12 / Other_13 的 sm4j_style 分支）。
+const SM4J_KEYS: Array[Rect2] = [
+	Rect2(-34.0, 144.0, 64.0, 32.0),  # ◀
+	Rect2(66.0, 144.0, 64.0, 32.0),   # ▶
+	Rect2(32.0, 80.0, 32.0, 64.0),    # ▲
+	Rect2(32.0, 178.0, 32.0, 64.0),   # ▼
+	Rect2(320.0, 94.0, 64.0, 64.0),   # BR
+	Rect2(320.0, 158.0, 64.0, 64.0),  # A
+	Rect2(320.0, 30.0, 64.0, 64.0),   # AL
+	Rect2(336.0, 0.0, 32.0, 32.0),    # P
+	Rect2(256.0, 158.0, 64.0, 64.0),  # B
+]
+
+const HOLD_IDLE: Color = Color(0.12, 0.12, 0.16, 0.28)
+const HOLD_ACTIVE: Color = Color(0.95, 0.95, 1.0, 0.45)
+const RING_IDLE: Color = Color(1.0, 1.0, 1.0, 0.55)
 const RING_ACTIVE: Color = Color(1.0, 1.0, 1.0, 0.95)
-const GLYPH_IDLE: Color = Color(1.0, 1.0, 1.0, 0.55)
-const GLYPH_ACTIVE: Color = Color(1.0, 1.0, 1.0, 1.0)
-const HOLD_IDLE: Color = Color(1.0, 1.0, 1.0, 0.05)
-const HOLD_ACTIVE: Color = Color(1.0, 1.0, 1.0, 0.22)
+const GLYPH_IDLE: Color = Color(1.0, 1.0, 1.0, 0.72)
+const GLYPH_ACTIVE: Color = Color(0.08, 0.08, 0.10, 1.0)
 
 var _buttons: Array[_TouchButton] = []
 var _contacts: Dictionary[int, int] = {}
+var _last_sm4j_style: float = -1.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	for index: int in LABELS.size():
 		var button: _TouchButton = _TouchButton.new()
 		button.text = LABELS[index]
@@ -41,12 +68,16 @@ func _ready() -> void:
 		button.gui_input.connect(_press.bind(index))
 		add_child(button)
 		_buttons.append(button)
+	_last_sm4j_style = G.sm4j_style
 	resized.connect(_layout)
 	visibility_changed.connect(_clear_when_hidden)
 	_layout()
 
 
 func _process(_delta: float) -> void:
+	if _last_sm4j_style != G.sm4j_style:
+		_last_sm4j_style = G.sm4j_style
+		_layout()
 	if _buttons.size() > RUN_LOCK:
 		var latched: bool = G.key_br == 1.0
 		if _buttons[RUN_LOCK].pressed_visual != latched:
@@ -62,41 +93,16 @@ func button_caption(index: int) -> String:
 func _layout() -> void:
 	if _buttons.is_empty():
 		return
-	var height: float = maxf(size.y, 1.0)
-	var diameter: float = roundf(clampf(height * 0.108, 40.0, 84.0))
-	var radius: float = diameter * 0.5
-	var arm: float = roundf(diameter * 0.92)
-	var center_x: float = roundf(radius + height * 0.085 + arm)
-	var center_y: float = roundf(size.y - height * 0.095 - radius - arm)
-	var centers: Array[Vector2] = [
-		Vector2(center_x - arm, center_y),
-		Vector2(center_x + arm, center_y),
-		Vector2(center_x, center_y - arm),
-		Vector2(center_x, center_y + arm),
-	]
-	for index: int in 4:
-		_buttons[index].size = Vector2(diameter, diameter)
-		_buttons[index].position = centers[index] - Vector2(radius, radius)
-	var right_x: float = size.x - roundf(height * 0.045) - radius
-	var bottom_y: float = size.y - roundf(height * 0.035) - radius
-	var spacing: float = roundf(diameter * 1.32)
-	var key_centers: Array[Vector2] = [
-		Vector2(right_x, bottom_y - spacing),
-		Vector2(right_x, bottom_y),
-		Vector2(right_x, bottom_y - spacing * 2.0),
-	]
-	for index: int in 3:
-		_buttons[4 + index].size = Vector2(diameter, diameter)
-		_buttons[4 + index].position = key_centers[index] - Vector2(radius, radius)
-	var grab_center: Vector2 = Vector2(right_x - spacing, bottom_y)
-	_buttons[GRAB].size = Vector2(diameter, diameter)
-	_buttons[GRAB].position = grab_center - Vector2(radius, radius)
-	var pause_size: float = clampf(roundf(height * PAUSE_DRAW_SIZE / PAUSE_REF_HEIGHT), 40.0, 88.0)
-	_buttons[PAUSE].size = Vector2(pause_size, pause_size)
-	_buttons[PAUSE].position = Vector2(
-		roundf(size.x * 0.5 - pause_size * 0.5),
-		roundf(size.y - height * PAUSE_MARGIN - pause_size)
-	)
+	var base_w: float = G.gw if G.gw > 0.0 else 384.0
+	var base_h: float = G.gh if G.gh > 0.0 else 216.0
+	var scale_x: float = maxf(size.x, 1.0) / base_w
+	var scale_y: float = maxf(size.y, 1.0) / base_h
+	var rects: Array[Rect2] = SM4J_KEYS if G.sm4j_style == 1.0 else ORIGINAL_KEYS
+	for index: int in rects.size():
+		var r: Rect2 = rects[index]
+		_buttons[index].position = Vector2(r.position.x * scale_x, r.position.y * scale_y)
+		_buttons[index].size = Vector2(r.size.x * scale_x, r.size.y * scale_y)
+		_buttons[index].queue_redraw()
 	queue_redraw()
 
 
@@ -193,8 +199,16 @@ func _notification(what: int) -> void:
 
 
 class _TouchButton extends Button:
-	var caption: String = ""
-	var kind: int = -1
+	var caption: String = "":
+		set(value):
+			if caption != value:
+				caption = value
+				queue_redraw()
+	var kind: int = -1:
+		set(value):
+			if kind != value:
+				kind = value
+				queue_redraw()
 	var dir_vector: Vector2 = Vector2.ZERO:
 		set(value):
 			if dir_vector != value:
@@ -223,44 +237,52 @@ class _TouchButton extends Button:
 			add_theme_color_override(color_name, transparent)
 
 	func _draw() -> void:
-		if kind >= 0 and kind < 4:
+		if kind == PAUSE:
+			_draw_pause()
+		elif kind >= 0 and kind < 4:
 			_draw_pad()
 		elif (kind >= 4 and kind < 7) or kind == GRAB:
 			_draw_key()
-		elif kind == PAUSE:
-			_draw_pause()
 
 	func _draw_pad() -> void:
+		_draw_frame()
 		var center: Vector2 = size * 0.5
-		var radius: float = minf(size.x, size.y) * 0.5 - 1.0
-		draw_circle(center, radius, HOLD_ACTIVE if pressed_visual else HOLD_IDLE)
-		draw_arc(center, radius, 0.0, TAU, 48, RING_ACTIVE if pressed_visual else RING_IDLE, 2.5, true)
 		var dir: Vector2 = dir_vector
 		var perp: Vector2 = Vector2(-dir.y, dir.x)
-		var wing: float = radius * 0.34
-		var back: Vector2 = center - dir * (radius * 0.10)
+		var wing: float = minf(size.x, size.y) * 0.22
+		var back: Vector2 = center - dir * (wing * 0.10)
 		var points: PackedVector2Array = PackedVector2Array([
 			back - dir * wing * 0.45 + perp * wing,
 			back + dir * wing * 0.65,
 			back - dir * wing * 0.45 - perp * wing,
 		])
-		draw_polyline(points, GLYPH_ACTIVE if pressed_visual else GLYPH_IDLE, maxf(2.0, radius * 0.115), true)
+		draw_polyline(points, RING_ACTIVE if pressed_visual else RING_IDLE, maxf(1.5, wing * 0.24), true)
 
 	func _draw_key() -> void:
+		_draw_frame()
 		var center: Vector2 = size * 0.5
-		var radius: float = minf(size.x, size.y) * 0.5 - 1.0
-		draw_circle(center, radius, HOLD_ACTIVE if pressed_visual else HOLD_IDLE)
-		draw_arc(center, radius, 0.0, TAU, 56, RING_ACTIVE if pressed_visual else RING_IDLE, 2.5, true)
 		var glyph: String = caption
 		var font: Font = LATIN_FONT
-		var glyph_size: int = int(roundf(radius * (1.02 if glyph.length() > 1 else 1.42)))
+		var glyph_size: int = maxi(6, int(roundf(minf(size.x, size.y) * (0.44 if glyph.length() > 1 else 0.60))))
 		var glyph_w: float = font.get_string_size(glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size).x
 		var glyph_shift: float = font.get_ascent(glyph_size) - font.get_descent(glyph_size)
-		var glyph_origin: Vector2 = Vector2(center.x - glyph_w * 0.5, center.y + glyph_shift * 0.5)
 		draw_string(
-			font, glyph_origin, glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size,
+			font, Vector2(center.x - glyph_w * 0.5, center.y + glyph_shift * 0.5),
+			glyph, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph_size,
 			GLYPH_ACTIVE if pressed_visual else GLYPH_IDLE
 		)
+
+	func _draw_frame() -> void:
+		var r: Rect2 = Rect2(Vector2.ZERO, size)
+		draw_rect(r, HOLD_ACTIVE if pressed_visual else HOLD_IDLE)
+		var border: float = clampf(minf(size.x, size.y) * 0.06, 1.0, 3.0)
+		draw_rect(Rect2(r.position, Vector2(r.size.x, border)), RING_ACTIVE if pressed_visual else RING_IDLE)
+		draw_rect(Rect2(r.position, Vector2(border, r.size.y)), RING_ACTIVE if pressed_visual else RING_IDLE)
+		var bottom: Rect2 = Rect2(Vector2(r.position.x, r.end.y - border), Vector2(r.size.x, border))
+		var right_edge: Rect2 = Rect2(Vector2(r.end.x - border, r.position.y), Vector2(border, r.size.y))
+		var edge_color: Color = RING_ACTIVE if pressed_visual else RING_IDLE
+		draw_rect(bottom, edge_color)
+		draw_rect(right_edge, edge_color)
 
 	func _draw_pause() -> void:
 		var frame: int = 1 if pressed_visual else 0

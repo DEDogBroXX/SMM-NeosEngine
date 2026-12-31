@@ -48,6 +48,8 @@ var mouse_inst: Dictionary = {}
 var mouse_global: Dictionary = {}
 ## KeyPress：vk 码 → 方法名
 var keypress: Dictionary = {}
+## 本类实例的全部方法名，用于替代每帧每实例的 has_method() 反射开销
+var methods: Dictionary = {}
 
 
 func scan(inst: Object, name_to_id: Dictionary) -> void:
@@ -73,12 +75,12 @@ func scan(inst: Object, name_to_id: Dictionary) -> void:
 	mouse_inst = {}
 	mouse_global = {}
 	keypress = {}
-	var seen: Dictionary = {}
+	methods = {}
 	for m: Dictionary in inst.get_method_list():
 		var mn: String = m["name"]
-		if seen.has(mn) or not mn.begins_with("_"):
+		if methods.has(mn) or not mn.begins_with("_"):
 			continue
-		seen[mn] = true
+		methods[mn] = true
 		if mn.begins_with("_alarm_"):
 			alarms.append(int(mn.substr(7)))
 		elif mn.begins_with("_collision_"):
