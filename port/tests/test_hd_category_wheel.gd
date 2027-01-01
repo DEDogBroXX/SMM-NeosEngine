@@ -22,6 +22,7 @@ func _ready() -> void:
 	await _test_open_rings_and_navigation()
 	await _test_registered_entity_and_placement()
 	await _test_disabled_slot_close_locale_and_resize()
+	await _test_screen_touch_pick()
 
 	NativeUI.close_panels()
 	await _sync_frames()
@@ -272,6 +273,27 @@ func _test_disabled_slot_close_locale_and_resize() -> void:
 	await _sync_frames()
 	_check(not wheel.visible, "WheelCloseButton closes HdCategoryWheel")
 	_check((_overlay().find_child("TopBar", true, false) as Control).visible, "Closing wheel restores TopBar")
+
+
+func _test_screen_touch_pick() -> void:
+	var wheel: HdCategoryWheel = await _open_wheel()
+	if wheel == null:
+		return
+	wheel._last_pick_usec = 0
+	await get_tree().create_timer(0.28).timeout
+	await _sync_frames()
+	var slot0: Control = wheel.find_child("WheelSlot0", true, false) as Control
+	var touch_pos: Vector2 = slot0.global_position + slot0.size * 0.5
+	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch.position = touch_pos
+	touch.index = 0
+	touch.pressed = true
+	var main_wheel: Control = wheel.find_child("MainWheel", true, false) as Control
+	get_viewport().push_input(touch, true)
+	GM.tick()
+	_tick(15)
+	await _sync_frames()
+	_check(not wheel.visible, "ScreenTouch on a wheel slot picks the item and closes HdCategoryWheel")
 
 
 func _overlay() -> Control:

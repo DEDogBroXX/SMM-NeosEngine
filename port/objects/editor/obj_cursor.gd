@@ -78,7 +78,11 @@ func _create() -> void:
 func _step_begin() -> void:
 	x = GM.mouse_x
 	y = GM.mouse_y
-	if place_meeting(x, y, A.obj_parent_layout):
+	# 编辑器内试玩时编辑器本体光标仍需存在（面板收起动画依赖它），
+	# 但不参与放置判定，跳过逐帧的两次 place_meeting 检测。
+	if GM.room == A.rm_editor and not GM.runtime.level_editor:
+		dont_move = 0.0
+	elif place_meeting(x, y, A.obj_parent_layout):
 		dont_move = 1.0
 	elif place_meeting(x, y, A.obj_mario_editor):
 		dont_move = 2.0
@@ -301,8 +305,18 @@ func _user_4() -> void:
 
 
 # from objects/obj_cursor/Draw_0.gml
-func _gm_draw() -> void:
+func _should_draw_cursor() -> bool:
 	if NativeUI.has_hd_cursor():
+		return false
+	# 编辑器试玩时触摸虚拟按键会更新 GM.mouse_x/y，把编辑器手套光标画到
+	# 屏幕最左/最右（用户看到的“框框”）；非编辑模式不绘制它。
+	if GM.room == A.rm_editor and not GM.runtime.level_editor:
+		return false
+	return true
+
+
+func _gm_draw() -> void:
+	if not _should_draw_cursor():
 		return
 	GM.draw_sprite(cursor, i_index, (GM.mouse_x - 1.0), (GM.mouse_y - 1.0))
 

@@ -552,6 +552,45 @@ func test_touch_pan_settings_modal() -> void:
 	GM.tick()
 
 
+func test_touch_pan_category_wheel() -> void:
+	var output: Rect2 = GM.output_rect()
+	var wheel = GM.instance_create(0.0, 0.0, A.obj_panel_expand)
+	GM.tick()
+	ok(GM.instance_exists(A.obj_panel_expand), "category wheel opens inside the editor")
+	var pan: EditorTouchPan = first(A.obj_editormanager)._touch_pan
+	ok(not pan.should_hold_press(), "category wheel disables touch press-hold")
+	var view_y_before: float = GM.camera_get_view_y(0)
+	var point: Vector2 = output.position + Vector2(0.5, 0.5) * output.size
+	_screen_touch(point, 0, true)
+	_screen_drag(point + Vector2(0.0, -0.2) * output.size.y, 0)
+	GM.tick()
+	GM.tick()
+	ok(not pan.is_panning(), "dragging over the category wheel never starts a touch pan")
+	ok(GM.camera_get_view_y(0) == view_y_before, "category wheel drag does not move the editor view")
+	_screen_touch(point, 0, false)
+	pan.handle_event(first(A.obj_editormanager), _make_touch_release_for_test(point))
+	pan.release()
+	if is_instance_valid(wheel) and not wheel._destroyed:
+		wheel.instance_destroy()
+	GM.tick()
+
+
+func test_editor_cursor_hidden_in_playtest() -> void:
+	var level: GMObject = first(A.obj_levelmanager)
+	var cursor: GMObject = first(A.obj_cursor)
+	ok(cursor != null, "editor cursor exists")
+	if cursor == null or level == null:
+		return
+	level.editor = 1.0
+	GM.tick()
+	ok(cursor._should_draw_cursor(), "editor cursor draws while editing")
+	level.editor = 0.0
+	GM.tick()
+	ok(not cursor._should_draw_cursor(), "editor cursor is hidden during playtest")
+	level.editor = 1.0
+	GM.tick()
+
+
 func _make_touch_release_for_test(point: Vector2) -> InputEventScreenTouch:
 	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
 	touch.position = point
@@ -655,6 +694,8 @@ func _ready() -> void:
 	test_touch_pan_stuck_recovery()
 	test_touch_drag_mario()
 	test_touch_pan_settings_modal()
+	test_touch_pan_category_wheel()
+	test_editor_cursor_hidden_in_playtest()
 	_test_playtest_spawn_platform()
 	# Select a palette resource, then place through the global mouse event.
 	G.select_resource = A.obj_goomba_res

@@ -80,6 +80,8 @@ var _last_slot_count: int = 8
 var _hovered_slot: int = -1
 var _slot_cards: Dictionary[int, GMObject] = {}
 var _last_canvas: Rect2 = Rect2()
+## 真机触屏会同时派发 ScreenTouch 与模拟 MouseButton，用时间戳避免同一次点击被处理两遍。
+var _last_pick_usec: int = 0
 
 var _snap_header: int = -1
 var _snap_slot_count: int = 8
@@ -268,6 +270,15 @@ func _build_main_wheel() -> void:
 	_center_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_center_preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_wheel_root.add_child(_center_preview)
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventScreenTouch:
+		_handle_screen_touch(event as InputEventScreenTouch)
+	elif event is InputEventScreenDrag:
+		_handle_screen_hover((event as InputEventScreenDrag).position)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -699,6 +710,51 @@ func _layout_header_tabs(animate: bool) -> void:
 	_tabs_tween.tween_property(_page_dots, "position", dots_pos, TABS_ANIM_SECONDS)
 
 
+func _try_pick_slot(slot: int) -> bool:
+	if slot < 0 or not _slot_cards.has(slot):
+		return false
+	var now: int = Time.get_ticks_usec()
+	if now - _last_pick_usec < 120000:
+		return true
+	_last_pick_usec = now
+	_hovered_slot = slot
+	_refresh_hover_visuals()
+	HdEditorBridge.wheel_pick_slot(slot)
+	return true
+
+
+func _wheel_local(screen_pos: Vector2) -> Vector2:
+	if _wheel_root == null:
+		return Vector2.ZERO
+	return _wheel_root.get_global_transform_with_canvas().affine_inverse() * screen_pos
+
+
+func _handle_screen_hover(screen_pos: Vector2) -> void:
+	if _wheel_root == null or not _wheel_root.get_global_rect().has_point(screen_pos):
+		return
+	var slot: int = _hit_test_sector(_wheel_local(screen_pos))
+	if slot != _hovered_slot:
+		_hovered_slot = slot
+		var card: GMObject = _slot_cards.get(slot)
+		if card != null and card.disabled == 0.0:
+			HdEditorBridge.wheel_hover_slot(slot)
+		_refresh_hover_visuals()
+
+
+func _handle_screen_touch(touch: InputEventScreenTouch) -> void:
+	if not touch.pressed:
+		return
+	var screen_pos: Vector2 = touch.position
+	if _wheel_root != null and _wheel_root.get_global_rect().has_point(screen_pos):
+		if _try_pick_slot(_hit_test_sector(_wheel_local(screen_pos))):
+			accept_event()
+			return
+	if _top_bar != null and _top_bar.get_global_rect().has_point(screen_pos):
+		return
+	HdEditorBridge.wheel_close()
+	accept_event()
+
+
 func _on_backdrop_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
@@ -720,11 +776,7 @@ func _on_wheel_gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
-			var slot: int = _hit_test_sector(mb.position)
-			if slot >= 0 and _slot_cards.has(slot):
-				_hovered_slot = slot
-				_refresh_hover_visuals()
-				HdEditorBridge.wheel_pick_slot(slot)
+			if _try_pick_slot(_hit_test_sector(mb.position)):
 				accept_event()
 
 

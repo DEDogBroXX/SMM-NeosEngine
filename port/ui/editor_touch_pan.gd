@@ -134,6 +134,8 @@ func _allowed() -> bool:
 		# 若不屏蔽触屏平移，手指拖动会平移相机导致按钮整体错位移动、点击被吞。
 		A.obj_settings_panel, A.obj_configurar_controles, A.obj_window_select,
 		A.obj_settings_controls, A.obj_settings_custom, A.obj_ventana_water,
+		# 分类道具轮盘：打开时手指点击/拖动属于轮盘操作，绝不能触发视角平移或延迟按下边沿。
+		A.obj_panel_expand, A.obj_panel_circle, A.obj_card_circle,
 	]
 	for blocker: int in blockers:
 		if GM.instance_exists(blocker):

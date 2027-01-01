@@ -890,9 +890,9 @@ func _gm_draw_gui() -> void:
 		GM.draw_set_color(GM.c_white)
 	if G.showfps > 0.5 and GM.room != A.rm_logo and GM.room != A.rm_intro and GM.room != A.rm_credito:
 		GM.draw_set_font(G.font_google)
-		if GM.fps >= 60.0:
-			GM.draw_text_colour(2.0, 2.0, GM.string_hash_to_newline((GM.string(GM.fps) + " FPS")), GM.c_lime, GM.c_lime, GM.c_lime, GM.c_lime, 1.0)
+		if GM.fps < 30.0:
+			GM.draw_text_colour(2.0, 2.0, GM.string_hash_to_newline((GM.string(GM.fps) + " FPS")), GM.c_red, GM.c_red, GM.c_red, GM.c_red, 1.0)
 		elif GM.fps < 60.0:
 			GM.draw_text_colour(2.0, 2.0, GM.string_hash_to_newline((GM.string(GM.fps) + " FPS")), GM.c_yellow, GM.c_yellow, GM.c_yellow, GM.c_yellow, 1.0)
-		elif GM.fps < 30.0:
-			GM.draw_text_colour(2.0, 2.0, GM.string_hash_to_newline((GM.string(GM.fps) + " FPS")), GM.c_red, GM.c_red, GM.c_red, GM.c_red, 1.0)
+		else:
+			GM.draw_text_colour(2.0, 2.0, GM.string_hash_to_newline((GM.string(GM.fps) + " FPS")), GM.c_lime, GM.c_lime, GM.c_lime, GM.c_lime, 1.0)
