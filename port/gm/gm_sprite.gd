@@ -6,6 +6,9 @@ const COL_PRECISE: int = 1
 const COL_ROTRECT: int = 2
 const MAX_PAGE_WIDTH: int = 2048
 const MAX_PAGE_HEIGHT: int = 2048
+## 常见安卓 GPU 的 2D 纹理上限保守值：超宽条若分页失败又超过该宽度，
+## 采样会落进被驱动截断的区域，表现为花屏/乱码（岩浆）或整条消失。
+const GPU_SAFE_WIDTH: int = 4096
 
 var index: int = -1
 var name: String = ""
@@ -93,17 +96,34 @@ func _source_image() -> Image:
 	# texture when the strip is wider than its texture limit, while the imported
 	# pixels are still intact.
 	var src: Texture2D = texture()
-	if src == null:
-		return null
-	var img: Image = src.get_image()
-	if img == null or img.is_empty():
-		return null
-	if img.is_compressed():
-		var unpacked: Image = img.duplicate() as Image
-		if unpacked == null or unpacked.decompress() != OK:
-			return null
-		return unpacked
-	return img
+	if src != null:
+		var img: Image = src.get_image()
+		if img != null and not img.is_empty():
+			if img.is_compressed():
+				var unpacked: Image = img.duplicate() as Image
+				if unpacked != null and unpacked.decompress() == OK and not unpacked.is_empty():
+					return unpacked
+			else:
+				return img
+	# 真机上超宽 CompressedTexture2D 的 get_image() 可能返回空数据；此时退回
+	# 直接解码随包分发的原始 PNG（见导出预设 include_filter）。
+	var raw: String = texture_path
+	if raw.is_empty():
+		raw = "res://assets/sprites/%s.png" % name
+	if not raw.is_empty() and FileAccess.file_exists(raw):
+		var img: Image = Image.load_from_file(raw)
+		if img != null and not img.is_empty():
+			return img
+	return null
+
+
+## 分页不可用时真实可采样的源宽：安卓上超宽条会被 GPU 上限截断。
+func _effective_strip_width() -> int:
+	var tex: Texture2D = texture()
+	var w: int = tex.get_width() if tex != null else 0
+	if w > GPU_SAFE_WIDTH and _pages.is_empty() and OS.get_name() == "Android":
+		return GPU_SAFE_WIDTH
+	return w
 
 
 func _wrap_frame(frame: int) -> int:
@@ -127,11 +147,11 @@ func frame_src_rect(frame: int) -> Rect2:
 		_ensure_pages()
 	var f: int = _wrap_frame(frame)
 	if _pages.is_empty():
-		var tex: Texture2D = texture()
 		var max_frames: int = frames
-		if tex != null and tex.get_width() > 0 and tex.get_width() < width * frames:
+		var tex_w: int = _effective_strip_width()
+		if tex_w > 0 and tex_w < width * frames:
 			# 设备纹理被截断时只在完整帧之间循环，避免越界环绕撕裂或定格在末帧。
-			max_frames = maxi(1, tex.get_width() / width)
+			max_frames = maxi(1, tex_w / width)
 		return Rect2(float((f % max_frames) * width), 0.0, width, height)
 	var local: int = f % _page_frames
 	var col: int = local % _page_cols
@@ -162,9 +182,9 @@ func _build_frame_cache() -> void:
 	var base_rid: RID = texture().get_rid() if texture() != null else RID()
 	var max_frames: int = count
 	if _pages.is_empty():
-		var tex: Texture2D = texture()
-		if tex != null and tex.get_width() > 0 and tex.get_width() < width * count:
-			max_frames = maxi(1, tex.get_width() / width)
+		var tex_w: int = _effective_strip_width()
+		if tex_w > 0 and tex_w < width * count:
+			max_frames = maxi(1, tex_w / width)
 	_frame_rids.resize(count)
 	_frame_rects.resize(count)
 	for f: int in range(count):

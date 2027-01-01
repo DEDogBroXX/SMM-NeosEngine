@@ -33,6 +33,7 @@ var _details: Label
 var _play: HdCoursebotActionButton
 var _edit: HdCoursebotActionButton
 var _upload: HdCoursebotActionButton
+var _export: HdCoursebotActionButton
 var _delete: HdCoursebotActionButton
 var _upload_modal: HdCoursebotUploadModal
 var _confirmation: ConfirmationDialog
@@ -415,6 +416,13 @@ func _build_detail_view() -> void:
 	_play.pressed.connect(func() -> void: _open(false))
 	content_col.add_child(_play)
 
+	_export = HdCoursebotActionButton.new()
+	_export.name = "ExportButton"
+	_export.icon_texture = UPLOAD_TEX
+	_export.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_export.pressed.connect(_export_selected)
+	content_col.add_child(_export)
+
 
 func _make_meta_row(icon_tex: Texture2D) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
@@ -631,6 +639,7 @@ func _refresh_locale() -> void:
 	_empty_label.text = _empty_text()
 	_play.text = Locale.tr_key(&"browser.play")
 	_upload.text = Locale.tr_key(&"browser.upload")
+	_export.text = Locale.tr_key(&"browser.export")
 	_delete.text = Locale.tr_key(&"browser.delete")
 	_import_btn.text = Locale.tr_key(&"level_import.button")
 
@@ -666,7 +675,21 @@ func _update_actions(playable: bool) -> void:
 	_edit.disabled = not playable or in_downloaded
 	_edit.text = Locale.tr_key(&"browser.import" if is_local_legacy else &"browser.edit")
 	_upload.disabled = not playable or in_downloaded or is_local_legacy
+	_export.disabled = _selected_file.is_empty() or in_downloaded
 	_delete.disabled = _selected_file.is_empty() or is_local_legacy
+
+
+## 把选中的关卡文件复制到 SMM_NE/Levels（外部存储根目录的关卡文件夹）。
+func _export_selected() -> void:
+	if _export.disabled or _selected_file.is_empty():
+		return
+	var source: String = _directory().path_join(_selected_file)
+	var target: String = SmmDirs.levels_dir().path_join(_selected_file)
+	var err: Error = DirAccess.copy_absolute(source, target)
+	if err == OK:
+		_show_notice(Locale.tr_key(&"browser.export_ok") % _selected_file, true)
+	else:
+		_show_notice(Locale.tr_key(&"browser.export_fail") % error_string(err), false)
 
 
 func open_upload_for_file(filename: String) -> void:

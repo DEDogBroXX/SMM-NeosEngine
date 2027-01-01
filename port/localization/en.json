@@ -544,6 +544,9 @@
     "editor.touch_pan_hint": "Two-finger drag moves the view",
     "tas.quick_save": "Save state",
     "tas.quick_load": "Load state",
-    "tas.import_file": "Import TAS file"
+    "tas.import_file": "Import TAS file",
+    "browser.export": "Export level",
+    "browser.export_ok": "Exported to SMM_NE/Levels: %s",
+    "browser.export_fail": "Export failed: %s"
   }
 }

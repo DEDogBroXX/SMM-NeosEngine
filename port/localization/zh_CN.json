@@ -544,6 +544,9 @@
     "editor.touch_pan_hint": "双指拖动移动视角",
     "tas.quick_save": "存档",
     "tas.quick_load": "回档",
-    "tas.import_file": "导入 TAS 文件"
+    "tas.import_file": "导入 TAS 文件",
+    "browser.export": "导出关卡",
+    "browser.export_ok": "已导出到 SMM_NE/Levels：%s",
+    "browser.export_fail": "导出失败：%s"
   }
 }

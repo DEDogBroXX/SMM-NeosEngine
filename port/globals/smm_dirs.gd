@@ -8,25 +8,46 @@ extends RefCounted
 
 const EXTERNAL_ROOT: String = "/storage/emulated/0/SMM_NE"
 const FALLBACK_ROOT: String = "user://SMM_NE"
+const MANAGE_PERMISSION: String = "android.permission.MANAGE_EXTERNAL_STORAGE"
 
 static var _levels_dir: String = ""
 static var _tas_dir: String = ""
 static var _permission_requested: bool = false
+static var _external_failed: bool = false
 
 
 ## 创建根目录与两个子目录；返回实际使用的根目录（外部存储或回退目录）。
+## 未授权时先申请（异步，用户在系统页里开启）；授权后回到应用会重新探测，
+## 目录建好即切回外部存储，无需重启游戏。
 static func ensure_dirs() -> String:
 	var root: String = EXTERNAL_ROOT
-	if OS.has_feature("android") and not _permission_requested:
-		_permission_requested = true
-		# 未授权时打开系统的"所有文件访问"授权页；结果异步生效。
-		OS.request_permission("MANAGE_EXTERNAL_STORAGE")
+	if OS.has_feature("android"):
+		var has_perm: bool = OS.get_granted_permissions().has(MANAGE_PERMISSION)
+		if not has_perm and not _permission_requested:
+			_permission_requested = true
+			# 打开系统的"所有文件访问"授权页；结果异步生效。
+			OS.request_permission("MANAGE_EXTERNAL_STORAGE")
 	if not _try_make(root):
+		_external_failed = true
 		root = FALLBACK_ROOT
 		_try_make(root)
+	else:
+		_external_failed = false
 	_levels_dir = root + "/Levels"
 	_tas_dir = root + "/TAS"
 	return root
+
+
+## 授权回来后的重试入口：之前外部存储失败且现在拿到权限时重建目录。
+## 返回 true 表示目录状态发生变化（调用方需要刷新关卡列表路径）。
+static func retry_after_grant() -> bool:
+	if not OS.has_feature("android") or not _external_failed:
+		return false
+	if not OS.get_granted_permissions().has(MANAGE_PERMISSION):
+		return false
+	var before: String = _levels_dir
+	ensure_dirs()
+	return _levels_dir != before
 
 
 static func _try_make(root: String) -> bool:
@@ -57,3 +78,4 @@ static func reset() -> void:
 	_levels_dir = ""
 	_tas_dir = ""
 	_permission_requested = false
+	_external_failed = false

@@ -544,6 +544,9 @@
     "editor.touch_pan_hint": "Trascina con due dita la vista",
     "tas.quick_save": "Salva stato",
     "tas.quick_load": "Carica stato",
-    "tas.import_file": "Importa file TAS"
+    "tas.import_file": "Importa file TAS",
+    "browser.export": "Esporta livello",
+    "browser.export_ok": "Esportato in SMM_NE/Levels: %s",
+    "browser.export_fail": "Esportazione non riuscita: %s"
   }
 }

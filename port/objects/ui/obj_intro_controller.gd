@@ -13,7 +13,7 @@ func _create() -> void:
 	image_speed = 0.0
 	ready_v = 0.0
 	omitir = 0.0
-	alarm[0] = 30.0
+	alarm[0] = 10.0
 	date = 0.0
 	alpha = 0.0
 	day = "DOMINGO"
@@ -41,6 +41,15 @@ func _create() -> void:
 
 # from objects/obj_intro_controller/Step_2.gml
 func _step_end() -> void:
+	# 点击/触摸/任意键立即跳过开场（原版要等满计时）。原 Mouse_53 全局鼠标
+	# 事件在安卓触摸下不会派发，这里直接轮询输入状态，omitir 提前到 10 帧。
+	if omitir == 1.0 and GM.mouse_check_button_pressed(GM.mb_left) or GM.keyboard_check(GM.vk_anykey):
+		if ready_v < 2.0:
+			alarm[1] = 1.0
+		elif ready_v == 2.0:
+			# 落地后的 220 帧等待期：点击直接进标题。
+			for inst in GM.with_list(A.obj_persistent):
+				inst.alarm[4] = 1.0
 	if ready_v == 1.0:
 		if y >= GM.camera_get_view_y(GM.view_get_camera(0)):
 			gravity = 0.0

@@ -544,6 +544,9 @@
     "editor.touch_pan_hint": "Arraste com dois dedos a visão",
     "tas.quick_save": "Salvar estado",
     "tas.quick_load": "Carregar estado",
-    "tas.import_file": "Importar arquivo TAS"
+    "tas.import_file": "Importar arquivo TAS",
+    "browser.export": "Exportar fase",
+    "browser.export_ok": "Exportado para SMM_NE/Levels: %s",
+    "browser.export_fail": "Falha ao exportar: %s"
   }
 }

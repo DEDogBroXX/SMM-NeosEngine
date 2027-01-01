@@ -513,6 +513,14 @@ func _game_end() -> void:
 	_user_7()
 
 
+## 用户在系统授权页开启"所有文件访问"后回到游戏：重建 SMM_NE 目录并
+## 把关卡列表切回外部存储，无需重启。
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED and GM.os_type == GM.os_android:
+		if SmmDirs.retry_after_grant():
+			G.editor.levels_directory = SmmDirs.levels_dir()
+
+
 # from objects/obj_persistent/Other_4.gml
 func _room_start() -> void:
 	GM.view_set_visible(0, true)

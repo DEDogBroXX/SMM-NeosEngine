@@ -1,7 +1,8 @@
 class_name TasInputPanel
 extends Control
 ## Mupen TAS Input 风格的虚拟手柄窗口：勾选按键后逐帧步进，步进即注入并录制。
-## 非模态浮窗，可拖动标题栏移动，不影响关卡的输入注入。
+## 集成 TAS 工具面板的全部功能：存档/回档槽位、录制/播放/暂停/停止/逐帧、
+## 回放调速、时间轴编辑与 TAS 文件导入导出。非模态浮窗，可拖动标题栏移动。
 
 signal closed
 
@@ -12,18 +13,25 @@ const KEY_CONFIG_NAMES: Array[String] = [
 const ACTION_LOCALE_KEYS: Array[StringName] = [
 	&"tas.input_act_jump", &"tas.input_act_run", &"tas.input_act_spin",
 ]
+const SLOT_COUNT: int = TasManager.SLOT_COUNT
+const BODY_MIN_HEIGHT: float = 300.0
 
 var _window: PanelContainer
 var _header: PanelContainer
 var _title: Label
 var _frame_label: Label
 var _legend: Label
+var _body_scroll: ScrollContainer
+var _body: VBoxContainer
 var _exit_button: Button
 var _step_one: Button
 var _step_ten: Button
 var _run_button: Button
 var _clear_button: Button
 var _import_button: Button
+var _speed_label: Label
+var _name_edit: LineEdit
+var _export_button: Button
 var _file_box: VBoxContainer
 var _key_buttons: Dictionary[int, Button] = {}
 var _dragging: bool = false
@@ -60,13 +68,32 @@ func _build_window() -> void:
 	column.add_theme_constant_override("separation", 6)
 	_window.add_child(column)
 	_build_header(column)
-	_build_key_row(column)
-	_build_action_row(column)
+	# 正文放进可滚动容器：功能多窗口高，小屏上也能全部够到。
+	_body_scroll = ScrollContainer.new()
+	_body_scroll.name = "TasInputBodyScroll"
+	_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_body_scroll.custom_minimum_size = Vector2(0.0, BODY_MIN_HEIGHT)
+	_body_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_body_scroll)
+	_body = VBoxContainer.new()
+	_body.add_theme_constant_override("separation", 6)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body_scroll.add_child(_body)
+	_build_key_row(_body)
+	_build_action_row(_body)
+	_build_state_row(_body)
+	_build_slot_rows(_body)
+	_build_mode_row(_body)
+	_build_speed_row(_body)
+	_build_edit_row(_body)
+	_build_export_row(_body)
 	_legend = Label.new()
 	_legend.add_theme_font_size_override("font_size", 12)
 	_legend.add_theme_color_override("font_color", Color("#b9c6da"))
-	column.add_child(_legend)
-	_build_import_section(column)
+	_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(_legend)
+	_build_import_section(_body)
 	_window.reset_size()
 	_window.position = Vector2(10.0, 10.0)
 
@@ -111,6 +138,207 @@ func _build_key_row(parent: Control) -> void:
 		_key_buttons[key_id] = button
 
 
+func _build_action_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	_step_one = _make_button("", Vector2(86.0, 42.0), false)
+	_step_one.name = "TasStepOne"
+	_step_one.pressed.connect(func() -> void: GM.tas.step_manual(1))
+	row.add_child(_step_one)
+	_step_ten = _make_button("", Vector2(72.0, 42.0), false)
+	_step_ten.name = "TasStepTen"
+	_step_ten.pressed.connect(func() -> void: GM.tas.step_manual(10))
+	row.add_child(_step_ten)
+	_run_button = _make_button("", Vector2(0.0, 42.0), false)
+	_run_button.name = "TasRun"
+	_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_run_button.pressed.connect(func() -> void: GM.tas.set_manual_running(not GM.tas.is_manual_running()))
+	row.add_child(_run_button)
+	_clear_button = _make_button("", Vector2(66.0, 42.0), false)
+	_clear_button.name = "TasClear"
+	_clear_button.pressed.connect(func() -> void: GM.tas.clear_manual_keys())
+	row.add_child(_clear_button)
+
+
+## 存档/回档快捷行：模拟器风格的快速快照。
+func _build_state_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasQuickStateRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var save: Button = _make_button("", Vector2(0.0, 42.0), false)
+	save.name = "TasQuickSave"
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	save.pressed.connect(func() -> void: GM.tas.quick_save())
+	row.add_child(save)
+	save.text = Locale.tr_key(&"tas.quick_save")
+	var load: Button = _make_button("", Vector2(0.0, 42.0), false)
+	load.name = "TasQuickLoad"
+	load.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	load.pressed.connect(func() -> void: GM.tas.quick_load())
+	row.add_child(load)
+	load.text = Locale.tr_key(&"tas.quick_load")
+
+
+## 存档槽 0-9 / 回读槽 0-9。
+func _build_slot_rows(parent: Control) -> void:
+	var save_row: HBoxContainer = HBoxContainer.new()
+	save_row.name = "TasSaveSlotRow"
+	save_row.add_theme_constant_override("separation", 4)
+	parent.add_child(save_row)
+	var save_label: Label = _body_label()
+	save_label.text = Locale.tr_key(&"tas.save")
+	save_row.add_child(save_label)
+	for slot: int in SLOT_COUNT:
+		save_row.add_child(_slot_button("TasSaveSlot%d" % slot, slot, true))
+	var load_row: HBoxContainer = HBoxContainer.new()
+	load_row.name = "TasLoadSlotRow"
+	load_row.add_theme_constant_override("separation", 4)
+	parent.add_child(load_row)
+	var load_label: Label = _body_label()
+	load_label.text = Locale.tr_key(&"tas.load")
+	load_row.add_child(load_label)
+	for slot: int in SLOT_COUNT:
+		load_row.add_child(_slot_button("TasLoadSlot%d" % slot, slot, false))
+
+
+func _slot_button(name: String, slot: int, saving: bool) -> Button:
+	var button: Button = _make_button(str(slot), Vector2(34, 34), false)
+	button.name = name
+	if saving:
+		button.pressed.connect(func() -> void: GM.tas.save_state(slot))
+	else:
+		button.pressed.connect(func() -> void: GM.tas.load_state(slot))
+	return button
+
+
+## 录制 / 播放 / 暂停 / 逐帧 / 停止。
+func _build_mode_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasModeRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var rec: Button = _make_button("", Vector2(0.0, 42.0), false)
+	rec.name = "TasRecord"
+	rec.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rec.pressed.connect(func() -> void: GM.tas.toggle_record())
+	row.add_child(rec)
+	rec.text = Locale.tr_key(&"tas.record")
+	var play: Button = _make_button("", Vector2(0.0, 42.0), false)
+	play.name = "TasPlay"
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play.pressed.connect(func() -> void: GM.tas.toggle_play())
+	row.add_child(play)
+	play.text = Locale.tr_key(&"tas.play")
+	var pause: Button = _make_button("", Vector2(0.0, 42.0), false)
+	pause.name = "TasPause"
+	pause.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pause.pressed.connect(func() -> void: GM.tas.toggle_pause())
+	row.add_child(pause)
+	pause.text = Locale.tr_key(&"tas.pause")
+	var step: Button = _make_button("", Vector2(0.0, 42.0), false)
+	step.name = "TasStepFrame"
+	step.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	step.pressed.connect(func() -> void: GM.tas.step_frame())
+	row.add_child(step)
+	step.text = Locale.tr_key(&"tas.step")
+	var stop: Button = _make_button("", Vector2(0.0, 42.0), false)
+	stop.name = "TasStop"
+	stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stop.pressed.connect(func() -> void: GM.tas.stop_all())
+	row.add_child(stop)
+	stop.text = Locale.tr_key(&"tas.stop")
+
+
+## 回放调速行：减速 / 1x / 速度显示 / 加速。
+func _build_speed_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasSpeedRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var down: Button = _make_button("", Vector2(0.0, 42.0), false)
+	down.name = "TasSpeedDown"
+	down.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	down.pressed.connect(func() -> void: GM.tas.speed_down())
+	row.add_child(down)
+	down.text = Locale.tr_key(&"tas.speed_down")
+	var reset: Button = _make_button("", Vector2(52.0, 42.0), false)
+	reset.name = "TasSpeedReset"
+	reset.pressed.connect(func() -> void: GM.tas.reset_speed())
+	row.add_child(reset)
+	reset.text = Locale.tr_key(&"tas.speed_reset")
+	_speed_label = _body_label("1.000x")
+	_speed_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_speed_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	row.add_child(_speed_label)
+	var up: Button = _make_button("", Vector2(0.0, 42.0), false)
+	up.name = "TasSpeedUp"
+	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	up.pressed.connect(func() -> void: GM.tas.speed_up())
+	row.add_child(up)
+	up.text = Locale.tr_key(&"tas.speed_up")
+
+
+## 时间轴编辑行：删末 10 帧 / 截取一半 / 补空白 10 帧。
+func _build_edit_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasEditRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var del: Button = _make_button("", Vector2(0.0, 42.0), false)
+	del.name = "TasDelLast10"
+	del.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	del.pressed.connect(func() -> void:
+		GM.tas.delete_frames(maxi(GM.tas.frame_count() - 10, 0), 10)
+	)
+	row.add_child(del)
+	del.text = Locale.tr_key(&"tas.del_last10")
+	var truncate: Button = _make_button("", Vector2(0.0, 42.0), false)
+	truncate.name = "TasTruncate"
+	truncate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	truncate.pressed.connect(func() -> void:
+		GM.tas.truncate_frames(GM.tas.frame_count() / 2)
+	)
+	row.add_child(truncate)
+	truncate.text = Locale.tr_key(&"tas.truncate")
+	var insert: Button = _make_button("", Vector2(0.0, 42.0), false)
+	insert.name = "TasInsertBlank"
+	insert.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	insert.pressed.connect(func() -> void:
+		GM.tas.insert_blank(GM.tas.playback_index, 10)
+	)
+	row.add_child(insert)
+	insert.text = Locale.tr_key(&"tas.insert_blank")
+
+
+## 导出 TAS：文件名输入 + 导出按钮。
+func _build_export_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasExportRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	var label: Label = _body_label()
+	label.text = Locale.tr_key(&"tas.export")
+	row.add_child(label)
+	_name_edit = LineEdit.new()
+	_name_edit.name = "TasNameEdit"
+	_name_edit.custom_minimum_size = Vector2(120, 42)
+	_name_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_edit.add_theme_font_size_override("font_size", 15)
+	_name_edit.placeholder_text = Locale.tr_key(&"tas.name_placeholder")
+	row.add_child(_name_edit)
+	_export_button = _make_button("", Vector2(0.0, 42.0), false)
+	_export_button.name = "TasExport"
+	_export_button.pressed.connect(_on_export)
+	row.add_child(_export_button)
+
+
+func _on_export() -> void:
+	GM.tas.export_tas(_name_edit.text)
+	_refresh_file_list()
+
+
 ## 底部“导入 TAS 文件”入口：展开 SMM_NE/TAS 里的录像列表。
 func _build_import_section(parent: Control) -> void:
 	_import_button = _make_button("", Vector2(0.0, 36.0), false)
@@ -153,29 +381,6 @@ func _refresh_file_list() -> void:
 		row.add_child(import)
 
 
-func _build_action_row(parent: Control) -> void:
-	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	parent.add_child(row)
-	_step_one = _make_button("", Vector2(86.0, 42.0), false)
-	_step_one.name = "TasStepOne"
-	_step_one.pressed.connect(func() -> void: GM.tas.step_manual(1))
-	row.add_child(_step_one)
-	_step_ten = _make_button("", Vector2(72.0, 42.0), false)
-	_step_ten.name = "TasStepTen"
-	_step_ten.pressed.connect(func() -> void: GM.tas.step_manual(10))
-	row.add_child(_step_ten)
-	_run_button = _make_button("", Vector2(0.0, 42.0), false)
-	_run_button.name = "TasRun"
-	_run_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_run_button.pressed.connect(func() -> void: GM.tas.set_manual_running(not GM.tas.is_manual_running()))
-	row.add_child(_run_button)
-	_clear_button = _make_button("", Vector2(66.0, 42.0), false)
-	_clear_button.name = "TasClear"
-	_clear_button.pressed.connect(func() -> void: GM.tas.clear_manual_keys())
-	row.add_child(_clear_button)
-
-
 func _make_button(text: String, min_size: Vector2, toggle: bool) -> Button:
 	var button: Button = Button.new()
 	button.text = text
@@ -196,6 +401,15 @@ func _make_button(text: String, min_size: Vector2, toggle: bool) -> Button:
 	button.add_theme_stylebox_override("disabled", _flat_style(Color("#1c2433"), Color("#2b374b"), 8, 4.0))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	return button
+
+
+func _body_label(text: String = "") -> Label:
+	var label: Label = Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_color_override("font_color", Color("#eef2f8"))
+	label.add_theme_font_override("font", HdUiFonts.for_locale())
+	return label
 
 
 static func _set_font_color(button: Button, key: String, color: Color) -> void:
@@ -227,8 +441,13 @@ func _apply_locale() -> void:
 	_step_ten.text = Locale.tr_key(&"tas.input_step10")
 	_clear_button.text = Locale.tr_key(&"tas.input_clear")
 	_import_button.text = Locale.tr_key(&"tas.import_file")
-	for button: Button in [_exit_button, _step_one, _step_ten, _run_button, _clear_button, _import_button]:
-		button.add_theme_font_override("font", font)
+	if _name_edit != null:
+		_name_edit.placeholder_text = Locale.tr_key(&"tas.name_placeholder")
+	if _export_button != null:
+		_export_button.text = Locale.tr_key(&"tas.export")
+	for button: Button in [_exit_button, _step_one, _step_ten, _run_button, _clear_button, _import_button, _export_button]:
+		if button != null:
+			button.add_theme_font_override("font", font)
 	for key_id: int in _key_buttons:
 		var key_button: Button = _key_buttons[key_id]
 		if key_id < DIR_TEXTS.size():
@@ -265,6 +484,8 @@ func _refresh() -> void:
 		button.set_pressed_no_signal(vk > 0 and tas.manual_key(vk))
 	_run_button.text = Locale.tr_key(&"tas.pause") if tas.is_manual_running() else Locale.tr_key(&"tas.input_go")
 	_clear_button.disabled = tas.manual_keys.is_empty()
+	if _speed_label != null:
+		_speed_label.text = Locale.tr_key(&"tas.speed_display") % tas.speed
 
 
 func _on_header_gui_input(event: InputEvent) -> void:
