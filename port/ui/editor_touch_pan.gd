@@ -10,6 +10,9 @@ const PAN_AREA_LEFT: float = 54.0
 const PAN_AREA_TOP: float = 36.0
 const PAN_AREA_RIGHT: float = 344.0
 const PAN_AREA_BOTTOM: float = 216.0
+## 连续这么多帧没有任何触摸事件，视为抬起事件丢失（切后台/系统吞事件），
+## 自动取消平移/清理残留手指，防止永久吞掉所有点击或冻结指针。
+const PAN_STALE_FRAMES: int = 45
 
 var _points: Dictionary[int, Vector2] = {}
 var _panning: bool = false
@@ -18,12 +21,24 @@ var _center: Vector2 = Vector2.ZERO
 var _frozen_world: Vector2 = Vector2.ZERO
 var _manager: EditorManager = null
 var _release_override: bool = false
+var _quiet_frames: int = 0
 
 
 func before_step() -> void:
-	if _panning and _manager != null:
-		_sync_override()
-		GM.clear_mouse_buttons()
+	if _panning or not _points.is_empty():
+		_quiet_frames += 1
+		if _quiet_frames > PAN_STALE_FRAMES or (_panning and _manager == null):
+			# 平移卡死兜底：抬起事件丢失会让 _panning 卡 true 并每帧吞掉全部鼠标点击，
+			# 或让指针永久冻结在旧锚点导致点击全部落空。
+			_points.clear()
+			_panning = false
+			_two_fingers = false
+			_manager = null
+			if GM.mouse_override != null:
+				_release_override = true
+		elif _panning:
+			_sync_override()
+			GM.clear_mouse_buttons()
 	elif _release_override:
 		_release_override = false
 		GM.mouse_override = null
@@ -46,6 +61,7 @@ func release() -> void:
 func handle_event(manager: EditorManager, event: InputEvent) -> void:
 	if not (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		return
+	_quiet_frames = 0
 	if GM.room != A.rm_editor:
 		return
 	if not _allowed():

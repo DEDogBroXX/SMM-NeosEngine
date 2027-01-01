@@ -472,6 +472,10 @@ func set_ui_modal_blocked(blocked: bool) -> void:
 	_input_router.set_ui_modal_blocked(blocked)
 
 
+func is_ui_modal_blocked() -> bool:
+	return _input_router.is_ui_modal_blocked()
+
+
 func clear_mouse_buttons() -> void:
 	_input_router.clear_mouse_buttons()
 

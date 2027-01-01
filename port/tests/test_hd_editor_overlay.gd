@@ -21,6 +21,7 @@ func _ready() -> void:
 	await _test_top_bar_and_wheel()
 	await _test_playtest_clapperboard()
 	await _test_input_isolation_resize_and_locale()
+	await _test_unblock_watchdog()
 	await _test_main_menu_title_button_returns_to_title()
 
 	NativeUI.close_panels()
@@ -357,6 +358,31 @@ func _test_input_isolation_resize_and_locale() -> void:
 	_check(clapper.label_text == "游玩", "Clapperboard label localizes to Chinese")
 	G.config.language = float(Locale.ENGLISH)
 	await _sync_frames()
+
+
+## 模态阻塞泄漏（关闭路径漏掉 close，或 overlay 带着开着的菜单被移出树）曾导致
+## 编辑器所有点击永久失效。看门狗必须自动解除泄漏的阻塞，且不误清合法阻塞。
+func _test_unblock_watchdog() -> void:
+	var overlay: HdEditorOverlay = _overlay() as HdEditorOverlay
+	if overlay == null:
+		return
+	GM.set_ui_modal_blocked(true)
+	await _sync_frames()
+	await _sync_frames()
+	_check(not GM.is_ui_modal_blocked(), "Watchdog releases leaked modal block when no modal UI is open")
+	(overlay.find_child("MenuButton", true, false) as HdSvgButton).pressed.emit()
+	await _sync_frames()
+	var menu: HdMainMenu = overlay.find_child("HdMainMenu", true, false) as HdMainMenu
+	if menu == null:
+		for child: Node in overlay.get_children():
+			if child is HdMainMenu:
+				menu = child as HdMainMenu
+				break
+	_check(menu != null and GM.is_ui_modal_blocked(), "Open main menu keeps the modal block alive")
+	if menu != null:
+		(menu.find_child("CloseButton", true, false) as HdSvgButton).pressed.emit()
+		await _sync_frames()
+		_check(not GM.is_ui_modal_blocked(), "Closing the main menu releases the modal block")
 
 
 func _test_main_menu_title_button_returns_to_title() -> void:

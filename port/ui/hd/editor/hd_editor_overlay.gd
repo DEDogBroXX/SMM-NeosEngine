@@ -146,16 +146,34 @@ func _exit_tree() -> void:
 		_tile_wipe.clear()
 	if _rocket_holding:
 		GM.audio_stop_sound(A.snd_rocket_count)
+	if _main_menu != null:
+		# 主菜单还开着时 overlay 被移出树（外部房间切换等）：closed 信号不会再发，
+		# 必须在这里解除模态阻塞，否则编辑器所有点击会永久失效。
+		_main_menu.queue_free()
+		_main_menu = null
+		GM.set_ui_modal_blocked(false)
 	if _paused_music_by_menu:
 		GM.set_ui_modal_blocked(false)
 
 
 func _process(delta: float) -> void:
+	_unblock_if_stale()
 	var canvas: Rect2 = HdUiFonts.canvas_rect(self)
 	if not canvas.is_equal_approx(_last_canvas):
 		_layout_all()
 	_sync_from_backend(delta)
 	_tick_rocket(delta)
+
+
+## 输入防卡死看门狗：模态阻塞开着但所有合法持有者（主菜单 / 保存对话框 / NativeUI
+## 面板）都已关闭时，说明某条关闭路径泄漏了阻塞状态，自动解除，
+## 避免编辑器点击、拖拽全部失效而触摸平移和光标仍正常的"死输入"状态。
+func _unblock_if_stale() -> void:
+	if not GM.is_ui_modal_blocked():
+		return
+	if _main_menu != null or _popouts.is_modal_open() or NativeUI.is_modal_open():
+		return
+	GM.set_ui_modal_blocked(false)
 
 
 func play_grid_wipe() -> void:

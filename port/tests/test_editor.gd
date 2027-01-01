@@ -404,6 +404,68 @@ func test_touch_pan() -> void:
 	GM.tick()
 
 
+## 触摸抬起事件丢失（切后台/系统吞事件）后，平移必须自动取消并归还鼠标输入。
+func test_touch_pan_stuck_recovery() -> void:
+	var manager: GMObject = first(A.obj_editormanager)
+	var output: Rect2 = GM.output_rect()
+	var single: Vector2 = output.position + Vector2(0.4, 0.3) * output.size
+	manager.x = 192.0
+	manager.y = 324.0
+	manager.hspeed = 0.0
+	manager.vspeed = 0.0
+	GM.camera_set_view_pos(0, 0.0, 216.0)
+	GM.tick()
+	var persistent: GMObject = first(A.obj_persistent)
+	var old_android: float = persistent.modo_android
+	persistent.modo_android = 1.0
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	var release: InputEventMouseButton = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	# Scenario 1: a single-finger pan whose release event is lost must cancel itself
+	# and hand mouse clicks back instead of swallowing them forever.
+	_screen_touch(single, 0, true)
+	GM.tick()
+	ok(GM.mouse_override != null, "stuck recovery: single finger pan started")
+	GM._input(press)
+	GM.tick()
+	ok(not GM.mouse_check_button(GM.mb_left), "panning swallows held presses")
+	for i: int in 60:
+		GM.tick()
+	ok(GM.mouse_override == null, "stuck pan auto-cancels after silent frames")
+	var down_seen: bool = false
+	GM._input(release)
+	GM.tick()
+	GM._input(press)
+	for i: int in 10:
+		GM.tick()
+		if GM.mouse_check_button(GM.mb_left):
+			down_seen = true
+			break
+	ok(down_seen, "mouse clicks work again after stuck pan recovery")
+	GM._input(release)
+	GM.tick()
+	# Scenario 2: a two-finger pan where the last finger's release is lost must not
+	# leave the frozen pointer override dangling.
+	var finger_a: Vector2 = output.position + Vector2(0.35, 0.5) * output.size
+	var finger_b: Vector2 = output.position + Vector2(0.45, 0.5) * output.size
+	_screen_touch(finger_a, 0, true)
+	_screen_touch(finger_b, 1, true)
+	GM.tick()
+	ok(GM.mouse_override != null, "stuck recovery: two-finger pan started")
+	_screen_touch(finger_a, 0, false)
+	GM.tick()
+	ok(GM.mouse_override != null, "pointer stays frozen while the last finger is down")
+	for i: int in 60:
+		GM.tick()
+	ok(GM.mouse_override == null, "pointer override clears without the final release")
+	GM.mouse_override = null
+	persistent.modo_android = old_android
+	GM.tick()
+
+
 func test_touch_input_fields() -> void:
 	var level_name: String = "TouchInputLevel"
 	var level_ext: String = LevelCodecV1.EXTENSION
@@ -496,6 +558,7 @@ func _ready() -> void:
 		"editor Mario starts inside the visible area",
 	)
 	test_touch_pan()
+	test_touch_pan_stuck_recovery()
 	_test_playtest_spawn_platform()
 	# Select a palette resource, then place through the global mouse event.
 	G.select_resource = A.obj_goomba_res

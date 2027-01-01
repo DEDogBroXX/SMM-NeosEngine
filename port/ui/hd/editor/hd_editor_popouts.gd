@@ -141,6 +141,11 @@ func is_open() -> bool:
 	return visible
 
 
+## 保存对话框持有模态阻塞期间返回 true，供 overlay 的防卡死看门狗区分合法阻塞。
+func is_modal_open() -> bool:
+	return visible and _save_dialog_open
+
+
 func active_kind() -> String:
 	return _active_kind
 
