@@ -133,8 +133,8 @@ func _mouse_4() -> void:
 	_export_level_files()
 
 
-## 一次导出两种文件：.smm（关卡文件后缀，内容为游戏标准关卡 JSON 容器）与 .json。
-## 两者都能被游戏读取/导入；.smm 不会被库列表当作重复关卡列出。
+## 一次导出两种文件：.swe（原版 SMM:WE 认证关卡格式）与 .json（游戏标准关卡格式）。
+## 两者都能被游戏读取/导入，且 .swe 也能直接给原版使用。
 func _export_level_files() -> void:
 	var dir: String = SmmDirs.levels_dir()
 	DirAccess.make_dir_recursive_absolute(GM._fix_path(dir))
@@ -149,16 +149,21 @@ func _export_level_files() -> void:
 	var read_result: LevelCodecV1.Result = LevelFiles.read(G.directorio, source_name, G.drez)
 	if read_result.succeeded():
 		document = read_result.document
-	var smm_name: String = base + ".smm"
+	var swe_name: String = base + LegacySweExporter.EXTENSION
 	var json_name: String = base + ".json"
-	var err_smm: String = LevelCodecV1.write(dir.path_join(smm_name), document) if not document.is_empty() \
-		else _copy_fallback(source_name, smm_name)
+	var err_swe: String
+	if not document.is_empty():
+		err_swe = LegacySweExporter.write(dir.path_join(swe_name), document, G.drez)
+	elif lower.ends_with(LegacySweExporter.EXTENSION):
+		err_swe = _copy_fallback(source_name, swe_name)
+	else:
+		err_swe = "Could not read source level."
 	var err_json: String = LevelCodecV1.write(dir.path_join(json_name), document) if not document.is_empty() \
 		else _copy_fallback(source_name, json_name)
-	if err_smm.is_empty() and err_json.is_empty():
-		Scr.scr_toast(self, 0.0, Locale.tr_key(&"browser.export_ok") % (smm_name + " / " + json_name))
+	if err_swe.is_empty() and err_json.is_empty():
+		Scr.scr_toast(self, 0.0, Locale.tr_key(&"browser.export_ok") % (swe_name + " / " + json_name))
 	else:
-		Scr.scr_toast(self, 1.0, Locale.tr_key(&"browser.export_fail") % (err_smm if not err_smm.is_empty() else err_json))
+		Scr.scr_toast(self, 1.0, Locale.tr_key(&"browser.export_fail") % (err_swe if not err_swe.is_empty() else err_json))
 
 
 func _copy_fallback(source_name: String, target_name: String) -> String:

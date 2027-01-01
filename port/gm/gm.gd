@@ -371,6 +371,8 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	_compatibility.load_tables()
 	renderer.initialize(self, _compatibility, _surface_masks, _sprite_shadows)
+	# 必须在 presentation.initialize 之前连接，保证绘制指令先于插值变换重建。
+	RenderingServer.frame_pre_draw.connect(_on_frame_pre_draw)
 	_layer_manager.initialize(_compatibility, renderer)
 	_audio.initialize(self, sound_defs)
 	_particles.initialize(_compatibility, renderer.draw_sprite_ext)
@@ -395,6 +397,14 @@ func _physics_process(_delta: float) -> void:
 		tick()
 		presentation.end_tick_profile(start_us)
 		fps = Engine.get_frames_per_second()
+
+
+func _on_frame_pre_draw() -> void:
+	if not auto_tick or _shutting_down:
+		return
+	if presentation.interpolation_auto:
+		presentation.update_interpolation_target()
+	runtime.draw_frame()
 
 
 func run_at_next_tick(action: Callable) -> void:

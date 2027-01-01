@@ -5,6 +5,7 @@ const APPLICATION_SURFACE: int = -100
 const VIEW_W: float = CameraState.VIEW_W
 const VIEW_H: float = CameraState.VIEW_H
 const OUTPUT_SCALE: float = 2.0
+const TEXT_CACHE_LIMIT: int = 256
 const BM_NORMAL: int = 0
 const BM_ADD: int = 1
 const BM_MAX: int = 2
@@ -58,6 +59,8 @@ var application_height: float = VIEW_H
 var gui_width: float = VIEW_W
 var gui_height: float = VIEW_H
 var output_rect: Rect2 = Rect2(0.0, 0.0, VIEW_W * OUTPUT_SCALE, VIEW_H * OUTPUT_SCALE)
+var _shaped_cache: Dictionary = {}
+var _line_width_cache: Dictionary = {}
 var _compatibility: GMCompatibility
 var _sprites: Array[GMSprite]
 var _surface_masks: SurfaceMaskPass
@@ -569,6 +572,12 @@ func _font() -> Dictionary:
 	return {"kind": "ttf", "font": ThemeDB.fallback_font, "size": 12}
 
 
+func _text_cache_key(fd: Dictionary, line: String) -> String:
+	var font: Font = fd.get("font")
+	var fid: int = font.get_instance_id() if font != null else 0
+	return "%d|%s|%s" % [fid, str(fd.get("size", 0)), line]
+
+
 func _shape_latin_line(fd: Dictionary, line: String) -> TextLine:
 	var latin_font: Font = fd.get("latin_font")
 	if latin_font == null:
@@ -581,6 +590,9 @@ func _shape_latin_line(fd: Dictionary, line: String) -> TextLine:
 			break
 	if not has_latin:
 		return null
+	var key: String = _text_cache_key(fd, line)
+	if _shaped_cache.has(key):
+		return _shaped_cache[key]
 	var shaped: TextLine = TextLine.new()
 	var start: int = 0
 	var latin: bool = line.unicode_at(0) >= 32 and line.unicode_at(0) <= 126
@@ -598,12 +610,22 @@ func _shape_latin_line(fd: Dictionary, line: String) -> TextLine:
 	shaped.add_string(
 		line.substr(start), latin_font if latin else fd["font"], fd["latin_size"] if latin else fd["size"]
 	)
+	if _shaped_cache.size() >= TEXT_CACHE_LIMIT:
+		_shaped_cache.clear()
+	_shaped_cache[key] = shaped
 	return shaped
 
 
 func _line_width(fd: Dictionary, line: String) -> float:
 	if fd["kind"] == "ttf":
-		return (fd["font"] as Font).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fd["size"]).x
+		var key: String = _text_cache_key(fd, line)
+		if _line_width_cache.has(key):
+			return float(_line_width_cache[key])
+		var width: float = (fd["font"] as Font).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, fd["size"]).x
+		if _line_width_cache.size() >= TEXT_CACHE_LIMIT:
+			_line_width_cache.clear()
+		_line_width_cache[key] = width
+		return width
 	var s: GMSprite = _sprites[fd["spr"]]
 	return float(line.length()) * (float(s.width) + float(fd["sep"]))
 

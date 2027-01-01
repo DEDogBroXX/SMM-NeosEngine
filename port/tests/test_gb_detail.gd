@@ -31,21 +31,23 @@ func _ready() -> void:
 	var gb = GM.instance_create(0.0, 0.0, A.obj_guardabot)
 	gb.active = 1.0
 	var export_target: String = SmmDirs.levels_dir().path_join("gb_detail_test.json")
-	var export_smm: String = SmmDirs.levels_dir().path_join("gb_detail_test.smm")
+	var export_swe: String = SmmDirs.levels_dir().path_join("gb_detail_test.swe")
 	DirAccess.remove_absolute(GM._fix_path(export_target))
-	DirAccess.remove_absolute(GM._fix_path(export_smm))
+	DirAccess.remove_absolute(GM._fix_path(export_swe))
 	detail._alarm_0()
 	GM.mouse_override = Vector2(189.0, 133.0)
 	detail._mouse_4()
-	check(GM.file_exists(export_smm), "export click writes the .smm level file")
+	check(GM.file_exists(export_swe), "export click writes the legacy .swe level file")
 	check(GM.file_exists(export_target), "export click also writes the .json file")
-	check(LevelImport.is_supported_path("gb_detail_test.smm"), "importer accepts the .smm extension")
-	var smm_read: LevelCodecV1.Result = LevelImport.read_document(
-		GM._fix_path(export_smm), G.drez
+	check(LevelImport.is_supported_path("gb_detail_test.swe"), "importer accepts the .swe extension")
+	var swe_read: LevelCodecV1.Result = LevelImport.read_document(
+		GM._fix_path(export_swe), G.drez
 	)
-	check(smm_read.succeeded(), "exported .smm file can be read back as a level")
+	check(swe_read.succeeded(), "exported .swe file authenticates and reads back as a level")
+	check(swe_read.document.get("entities") == imported.document.get("entities"),
+		"exported .swe preserves entities")
 	DirAccess.remove_absolute(GM._fix_path(export_target))
-	DirAccess.remove_absolute(GM._fix_path(export_smm))
+	DirAccess.remove_absolute(GM._fix_path(export_swe))
 	GM.mouse_override = null
 	gb.instance_destroy()
 	if detail != null and not detail._destroyed:

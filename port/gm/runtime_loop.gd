@@ -1074,7 +1074,11 @@ func step_once(automatic_presentation: bool = false) -> void:
 	_sweep()
 	if automatic_presentation and _presentation.interpolation_auto:
 		_presentation.update_interpolation_target()
-	draw_frame()
+	# 自动运行时由渲染帧前的 frame_pre_draw 回调重建绘制指令：
+	# 低帧率设备上一次渲染可能跑 2 个物理步，按步重建会白白多做一倍绘制工作。
+	# 手动 tick（测试/截图）仍同步绘制，保证调用方立刻拿到绘制状态。
+	if not automatic_presentation:
+		draw_frame()
 
 
 # gdlint:enable=max-returns

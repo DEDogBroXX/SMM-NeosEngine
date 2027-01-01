@@ -19,6 +19,13 @@ func _ready() -> void:
 	var p = GM.instance_find(A.obj_persistent, 0)
 	var latin_font: FontFile = GM.renderer.fonts[G.font_google]["latin_font"]
 	check(latin_font != null and latin_font.multichannel_signed_distance_field and latin_font.has_char(65), "imported Mario Maker font supplies Latin glyphs")
+	var fd: Dictionary = GM.renderer.fonts[G.font_google]
+	GM.renderer._shaped_cache.clear()
+	var first: TextLine = GM.renderer._shape_latin_line(fd, "33 FPS")
+	GM.renderer._draw_font = G.font_google
+	var width: float = GM.renderer._line_width(fd, "33 FPS")
+	check(first != null and GM.renderer._shape_latin_line(fd, "33 FPS") == first, "shaped text line is cached across frames")
+	check(width > 0.0 and GM.renderer._line_width(fd, "33 FPS") == width, "text width is cached across frames")
 	G.my1 = 0.0
 	var guest = GM.instance_create(149.0, 138.0, A.obj_btn_invitado)
 	guest._mouse_4()

@@ -111,6 +111,17 @@ func _ready() -> void:
 	GM.room_height = old_room_size.y
 	GM.presentation.track_actor(null)
 	GM.presentation.track_actor(player)
+	# 自动运行时绘制应按渲染帧重建，而不是每个物理步重复重建；
+	# 手动 tick（测试/截图路径）仍保持同步绘制。
+	var draw_count: int = GM.presentation.presentation_draw_count
+	GM.runtime.step_once(true)
+	ok(GM.presentation.presentation_draw_count == draw_count, "auto tick does not rebuild draw commands per physics step")
+	GM._on_frame_pre_draw()
+	ok(GM.presentation.presentation_draw_count == draw_count, "auto frame draw is skipped while auto_tick is disabled")
+	GM.auto_tick = true
+	GM._on_frame_pre_draw()
+	ok(GM.presentation.presentation_draw_count == draw_count + 1, "auto frame draw rebuilds draw commands once per rendered frame")
+	GM.auto_tick = false
 	GM.runtime._mark_dead(player)
 	GM.runtime._sweep()
 	GM.presentation.update_interpolation_target()
