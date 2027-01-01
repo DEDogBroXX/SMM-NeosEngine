@@ -1,9 +1,9 @@
-name: Apply fix35 and build Android APK
+name: Apply fix28 and build Android APK
 
 on:
   push:
     paths:
-      - patch35.zip
+      - patch28.zip
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
 
       - name: Extract patch into repository
         run: |
-          unzip -o patch35.zip
+          unzip -o patch28.zip
           rm -rf port/content/koopalings
           rm -f \
             port/assets/sprites/smm2_koopaling*.png \
@@ -42,14 +42,7 @@ jobs:
             patch25.zip .github/workflows/apply-fix25.yml \
             patch26.zip .github/workflows/apply-fix26.yml \
             patch27.zip .github/workflows/apply-fix27.yml \
-            patch28.zip .github/workflows/apply-fix28.yml \
-            patch29.zip .github/workflows/apply-fix29.yml \
-            patch30.zip .github/workflows/apply-fix30.yml \
-            patch31.zip .github/workflows/apply-fix31.yml \
-            patch32.zip .github/workflows/apply-fix32.yml \
-            patch33.zip .github/workflows/apply-fix33.yml \
-            patch34.zip .github/workflows/apply-fix34.yml \
-            patch35.zip .github/workflows/apply-fix35.yml
+            patch28.zip .github/workflows/apply-fix28.yml
 
       - name: Commit and push changes
         run: |
@@ -59,7 +52,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit"
           else
-            git commit -m "TAS: keys-only playback, fix stuck input after replay, generic intro-card wait"
+            git commit -m "Editor input deadlock recovery, leaked modal block watchdog and touch pan stale timeout"
             git push
           fi
 
@@ -122,20 +115,12 @@ jobs:
 
       - name: Verify APK
         run: |
-          ls -la SMM-NeosEngine.apk
-          unzip -l SMM-NeosEngine.apk | grep -E "libarm64|assets" | head -5
+          ls -lh SMM-NeosEngine.apk
+          $ANDROID_HOME/build-tools/36.1.0/apksigner verify SMM-NeosEngine.apk
+          $ANDROID_HOME/build-tools/36.1.0/aapt dump badging SMM-NeosEngine.apk | head -6
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: SMM-NeosEngine-apk
           path: SMM-NeosEngine.apk
-
-      - name: Release APK
-        run: |
-          gh release create "fix35" SMM-NeosEngine.apk \
-            --title "fix35: TAS纯按键回放/修复回放后卡住" \
-            --notes "TAS 回放改为纯按键模式：只注入录像按键，不再恢复任何快照/状态，当前会话原样继续。修复回放结束后引擎卡住、按键全部失效的问题（根因是快照覆盖了输入路由状态）。手动回放也会等待开场卡片播完再注入；导入 TAS 不再强制要求起始快照；回放结束后引擎恢复运行且输入交还玩家。" \
-            || true
-        env:
-          GH_TOKEN: ${{ github.token }}
+          if-no-files-found: error

@@ -92,7 +92,7 @@ func _record_pass() -> Dictionary:
 	var after_load: Vector2 = Vector2(restored.x, restored.y)
 	ok(after_load == mid, "读档后 Mario 位置与存档时一致 (%s vs %s)" % [after_load, mid])
 	ok(GM.runtime.tick_count == int(GM.tas.savestates[5]["meta"]["tick"]), "读档恢复 tick 计数")
-	var err: String = GM.tas.start_playback(60, false)
+	var err: String = GM.tas.start_playback(60)
 	ok(err.is_empty(), "从第 60 帧续放成功")
 	while GM.tas.mode == TasManager.Mode.PLAY:
 		GM.tick()
@@ -192,8 +192,8 @@ func _auto_play_pass() -> void:
 	GM.tick()
 	# 开场卡片（obj_mariostart）播放期间处于待命，不立即恢复快照。
 	if GM.instance_exists(A.obj_mariostart):
-		ok(GM.tas.mode == TasManager.Mode.IDLE and GM.tas._auto_play_pending,
-			"开场卡片播放中不启动回放（待命）")
+		ok(GM.tas.mode == TasManager.Mode.IDLE and GM.tas._pending_playback_frame >= 0,
+			"开场卡片播放中不注入按键（待命）")
 		for inst: GMObject in GM.with_list(A.obj_mariostart):
 			inst.instance_destroy()
 		GM.tick()
@@ -204,6 +204,10 @@ func _auto_play_pass() -> void:
 		steps += 1
 	ok(GM.tas.mode == TasManager.Mode.IDLE, "自动回放完整跑完（%d 步）" % steps)
 	ok(GM.tas.auto_play, "回放结束后自动播放开关保持开启")
+	# 回放结束后不卡住：引擎继续运行，输入路由交还玩家。
+	ok(GM.auto_tick, "回放结束后引擎继续运行（不卡住）")
+	ok(not GM.runtime._input.is_ui_modal_blocked(), "回放结束后输入不被模态锁阻塞")
+	ok(GM.runtime._input.tas_override_active == false, "回放结束后按键注入已关闭")
 	GM.tas.set_auto_play(false)
 	ok(not GM.tas.auto_play, "自动播放已关闭")
 
@@ -249,11 +253,35 @@ func _ready() -> void:
 	ok(import_err.is_empty(), "TAS 导入成功（%s）" % GM.tas.last_error)
 	ok(GM.tas.frames.size() == 90, "导入 90 帧")
 	ok(not GM.tas.start_snapshot.is_empty(), "导入包含起始快照")
-	var play_err: String = GM.tas.start_playback(0, true)
-	ok(play_err.is_empty(), "导入后开始整段回放")
+	# 纯按键回放：手动复现录制时的载关时序（等开场卡结束、马里奥激活并
+	# 稳定 30 tick），对齐种子后跨会话确定性复现。
+	GM.random_set_seed(1)
+	GM.directory_create(G.directorio)
+	var dst2: String = GM._fix_path(G.directorio + "3.5.1level1.swe")
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://").path_join("../docs/samples/3.5.1level1.swe"), dst2)
+	G.levelguardabot = "3.5.1level1.swe"
+	G.nm_play = 0.0
+	GM.room_goto(A.rm_guardabot_play)
+	GM.tick()
+	var p2: GMObject = GM.instance_find(A.obj_persistent, 0)
+	p2.alarm[4] = -1.0
+	var n2: int = 0
+	while n2 < 400 and not GM.instance_exists(A.obj_mario):
+		GM.tick()
+		n2 += 1
+	var m2: GMObject = _mario()
+	while n2 < 400 and (m2 == null or not m2._active):
+		GM.tick()
+		n2 += 1
+		m2 = _mario()
+	ok(m2 != null and m2._active, "导入回放：开场结束后 Mario 已激活（等了 %d 步）" % n2)
+	for i: int in 30:
+		GM.tick()
+	var play_err: String = GM.tas.start_playback(0)
+	ok(play_err.is_empty(), "导入后开始整段回放（房间已就绪）")
 	while GM.tas.mode == TasManager.Mode.PLAY:
 		GM.tick()
-	ok(GM.runtime.room == A.rm_guardabot_play, "回放期间载入游玩关卡")
+	ok(GM.runtime.room == A.rm_guardabot_play, "回放进行中位于游玩关卡")
 	var final_mario: GMObject = _mario()
 	ok(final_mario != null and not final_mario._destroyed, "回放后 obj_mario 存在")
 	if final_mario == null or final_mario._destroyed:
