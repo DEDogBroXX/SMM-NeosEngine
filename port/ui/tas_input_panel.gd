@@ -29,6 +29,8 @@ var _step_ten: Button
 var _run_button: Button
 var _clear_button: Button
 var _import_button: Button
+var _auto_button: Button
+var _rng_button: Button
 var _speed_label: Label
 var _name_edit: LineEdit
 var _export_button: Button
@@ -83,6 +85,7 @@ func _build_window() -> void:
 	_build_key_row(_body)
 	_build_action_row(_body)
 	_build_state_row(_body)
+	_build_auto_row(_body)
 	_build_slot_rows(_body)
 	_build_mode_row(_body)
 	_build_speed_row(_body)
@@ -179,6 +182,24 @@ func _build_state_row(parent: Control) -> void:
 	load.pressed.connect(func() -> void: GM.tas.quick_load())
 	row.add_child(load)
 	load.text = Locale.tr_key(&"tas.quick_load")
+
+
+## 自动播放 / RNG 随机输入开关行。
+func _build_auto_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasAutoRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	_auto_button = _make_button("", Vector2(0.0, 42.0), true)
+	_auto_button.name = "TasAutoPlay"
+	_auto_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_auto_button.toggled.connect(func(on: bool) -> void: GM.tas.set_auto_play(on))
+	row.add_child(_auto_button)
+	_rng_button = _make_button("", Vector2(0.0, 42.0), true)
+	_rng_button.name = "TasRng"
+	_rng_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rng_button.toggled.connect(func(on: bool) -> void: GM.tas.set_rng_enabled(on))
+	row.add_child(_rng_button)
 
 
 ## 存档槽 0-9 / 回读槽 0-9。
@@ -441,6 +462,12 @@ func _apply_locale() -> void:
 	_step_ten.text = Locale.tr_key(&"tas.input_step10")
 	_clear_button.text = Locale.tr_key(&"tas.input_clear")
 	_import_button.text = Locale.tr_key(&"tas.import_file")
+	if _auto_button != null:
+		_auto_button.text = Locale.tr_key(&"tas.auto_play")
+		_auto_button.add_theme_font_override("font", font)
+	if _rng_button != null:
+		_rng_button.text = Locale.tr_key(&"tas.rng")
+		_rng_button.add_theme_font_override("font", font)
 	if _name_edit != null:
 		_name_edit.placeholder_text = Locale.tr_key(&"tas.name_placeholder")
 	if _export_button != null:
@@ -484,6 +511,10 @@ func _refresh() -> void:
 		button.set_pressed_no_signal(vk > 0 and tas.manual_key(vk))
 	_run_button.text = Locale.tr_key(&"tas.pause") if tas.is_manual_running() else Locale.tr_key(&"tas.input_go")
 	_clear_button.disabled = tas.manual_keys.is_empty()
+	if _auto_button != null:
+		_auto_button.set_pressed_no_signal(tas.auto_play)
+	if _rng_button != null:
+		_rng_button.set_pressed_no_signal(tas.rng_enabled)
 	if _speed_label != null:
 		_speed_label.text = Locale.tr_key(&"tas.speed_display") % tas.speed
 

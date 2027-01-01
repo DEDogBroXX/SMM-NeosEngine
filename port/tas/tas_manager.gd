@@ -19,6 +19,11 @@ const FILE_EXT: String = ".smtas"
 const SLOT_COUNT: int = 10
 const MIN_SPEED: float = 0.03125
 const MAX_SPEED: float = 8.0
+## RNG 随机输入的候选按键（与虚拟手柄一致）与每帧按下概率。
+const RNG_ROLL_NAMES: Array[String] = [
+	"key_left", "key_right", "key_up", "key_down", "key_jump", "key_run", "key_spin_jump",
+]
+const RNG_ROLL_CHANCES: Array[float] = [0.2, 0.2, 0.05, 0.2, 0.4, 0.6, 0.15]
 ## HUD/输入显示用：常用 legacy 键码到名称的映射。
 const KEY_NAMES: Dictionary = {
 	37: "←", 39: "→", 38: "↑", 40: "↓", 32: "A", 65: "B", 16: "RUN", 17: "CTRL", 27: "ESC",
@@ -42,6 +47,13 @@ var last_error: String = ""
 ## 手动输入（虚拟手柄）：开启后每个 tick 注入 manual_keys，逐帧步进时同步录制。
 var manual_active: bool = false
 var manual_keys: PackedInt32Array = PackedInt32Array()
+## 自动播放：进入游玩关卡后自动从录像开头回放（TAS 面板开关）。
+var auto_play: bool = false
+## RNG 随机输入：手动输入模式下每帧随机生成按键；使用独立随机源，
+## 不消耗游戏内 RNG，保证录像确定性不受影响。
+var rng_enabled: bool = false
+var _input_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _auto_play_busy: bool = false
 var _manual_prev_auto_tick: bool = true
 
 var _was_auto_tick: bool = true
@@ -61,6 +73,8 @@ func before_tick() -> void:
 			router.tas_override_active = false
 		return
 	if manual_active:
+		if rng_enabled:
+			_roll_rng_keys()
 		router.tas_override_keys = manual_keys
 		router.tas_override_active = true
 
@@ -161,6 +175,65 @@ func set_manual_running(running: bool) -> void:
 
 func is_manual_running() -> bool:
 	return manual_active and GM.auto_tick
+
+
+# ------------------------------------------------------------------
+# 自动播放 / RNG 随机输入
+# ------------------------------------------------------------------
+
+## 开关自动播放；开启时若已在游玩关卡内立即触发一次。
+func set_auto_play(enabled: bool) -> void:
+	if auto_play == enabled:
+		return
+	auto_play = enabled
+	state_changed.emit()
+	if enabled:
+		_notify("自动播放已开启：进入关卡后自动回放")
+		maybe_auto_play()
+	else:
+		_notify("自动播放已关闭")
+
+
+## 刚进入游玩关卡（或开启开关时已在关卡内）自动开始回放。
+func maybe_auto_play() -> void:
+	if not auto_play or _auto_play_busy:
+		return
+	if mode != Mode.IDLE or manual_active:
+		return
+	if frames.is_empty() or start_snapshot.is_empty():
+		return
+	if GM.runtime.room != A.rm_guardabot_play:
+		return
+	_auto_play_busy = true
+	var err: String = start_playback(0, true)
+	_auto_play_busy = false
+	if err.is_empty():
+		_notify("自动播放开始（%d 帧）" % frames.size())
+
+
+## 开关 RNG 随机输入；关闭时清空随机生成的按键。
+func set_rng_enabled(enabled: bool) -> void:
+	if rng_enabled == enabled:
+		return
+	rng_enabled = enabled
+	if enabled:
+		_input_rng.randomize()
+		_roll_rng_keys()
+	else:
+		manual_keys = PackedInt32Array()
+	state_changed.emit()
+	_notify("RNG 随机输入已开启：每帧随机生成按键" if enabled else "RNG 随机输入已关闭")
+
+
+## 按虚拟手柄的按键配置随机生成本帧按键（独立随机源，不碰游戏 RNG）。
+func _roll_rng_keys() -> void:
+	var keys: PackedInt32Array = PackedInt32Array()
+	for i: int in RNG_ROLL_NAMES.size():
+		var vk: int = int(G.config.get(RNG_ROLL_NAMES[i]))
+		if vk > 0 and _input_rng.randf() < RNG_ROLL_CHANCES[i]:
+			keys.append(vk)
+	keys.sort()
+	manual_keys = keys
 
 
 # ------------------------------------------------------------------

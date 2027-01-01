@@ -9,6 +9,7 @@ const SLOT_KEY: int = 0
 
 var _status: Label
 var _keys: Label
+var _actor: Label
 var _toast: Label
 var _toast_until_ms: int = 0
 
@@ -26,8 +27,10 @@ func _ready() -> void:
 	root.add_child(corner)
 	_status = _hud_label()
 	_keys = _hud_label()
+	_actor = _hud_label()
 	corner.add_child(_status)
 	corner.add_child(_keys)
+	corner.add_child(_actor)
 	_toast = _hud_label()
 	_toast.position = Vector2(8.0, 60.0)
 	root.add_child(_toast)
@@ -49,14 +52,30 @@ func _process(_delta: float) -> void:
 	var active: bool = tas.mode != TasManager.Mode.IDLE or tas.has_state(SLOT_KEY)
 	_status.visible = active
 	_keys.visible = active and tas.show_input_display
+	_actor.visible = active and tas.show_input_display
 	if active:
 		var status: String = tas.status_text()
 		if tas.has_state(SLOT_KEY):
 			status += "  [快照%d]" % SLOT_KEY
 		_status.text = "TAS " + status
 		_keys.text = tas.held_key_names()
+		_actor.text = _actor_status_text()
 	if _toast.visible and Time.get_ticks_msec() > _toast_until_ms:
 		_toast.hide()
+
+
+## 马里奥状态检测：动作（当前精灵）、水平速度、垂直速度与坐标。
+func _actor_status_text() -> String:
+	var presentation: PresentationController = GM.runtime._presentation
+	var actor: GMObject = presentation.tracked_actor
+	if actor == null or not is_instance_valid(actor):
+		return Locale.tr_key(&"tas.actor_none")
+	var action: String = Locale.tr_key(&"tas.actor_action_none")
+	if actor.sprite_index >= 0 and actor.sprite_index < GM.sprites.size():
+		var sprite_name: String = str(GM.sprites[actor.sprite_index].name)
+		if not sprite_name.is_empty():
+			action = sprite_name
+	return Locale.tr_key(&"tas.actor_status") % [action, actor.hspeed, actor.vspeed, actor.x, actor.y]
 
 
 func _on_message(text: String) -> void:

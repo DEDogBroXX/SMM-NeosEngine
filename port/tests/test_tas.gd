@@ -144,6 +144,82 @@ func _manual_input_pass() -> void:
 	ok(NativeUI.find_child("TasInputWindow", true, false) == null, "关闭后手柄窗口已移除")
 
 
+## RNG 随机输入：每帧随机生成按键、不消耗游戏随机源、关闭后清空。
+func _rng_input_pass() -> void:
+	_load_level()
+	var err: String = GM.tas.start_manual_input()
+	ok(err.is_empty() and GM.tas.manual_active, "RNG 测试：手动输入已开启")
+	var jump_key: int = int(G.config.get("key_jump"))
+	ok(jump_key > 0, "跳跃键配置有效（%d）" % jump_key)
+	GM.tas.set_rng_enabled(true)
+	ok(GM.tas.rng_enabled, "RNG 随机输入已开启")
+	var game_rng_state: int = GM.runtime._compatibility._rng.state
+	GM.tas._roll_rng_keys()
+	ok(GM.runtime._compatibility._rng.state == game_rng_state, "RNG 掷键不消耗游戏随机源")
+	var seen: Dictionary = {}
+	for i: int in 40:
+		GM.tas.step_manual(1)
+		seen[str(GM.tas.manual_keys)] = true
+		ok(GM.tas.frames.size() == i + 1, "RNG 步进继续录制（帧 %d）" % (i + 1))
+	ok(seen.size() > 1, "RNG 每帧生成不同按键组合（%d 种）" % seen.size())
+	var keys_valid: bool = true
+	for vk: Variant in GM.tas.manual_keys:
+		if int(vk) <= 0 or int(vk) >= 256:
+			keys_valid = false
+	ok(keys_valid, "RNG 生成的键码都在有效范围内")
+	GM.tas.set_rng_enabled(false)
+	ok(not GM.tas.rng_enabled and GM.tas.manual_keys.is_empty(), "关闭 RNG 清空随机按键")
+	GM.tas.stop_manual_input()
+	ok(not GM.tas.manual_active and GM.tas.mode == TasManager.Mode.IDLE, "RNG 测试结束退出手动输入")
+
+
+## 自动播放：开启开关后进入游玩关卡自动开始回放，完整跑完回空闲。
+func _auto_play_pass() -> void:
+	ok(GM.tas.frames.size() > 0, "自动播放测试：已有可回放录像（%d 帧）" % GM.tas.frames.size())
+	ok(not GM.tas.start_snapshot.is_empty(), "自动播放测试：起始快照存在")
+	GM.tas.stop_all()
+	GM.auto_tick = false
+	GM.room_goto(A.rm_logo)
+	GM.tick()
+	ok(GM.runtime.room == A.rm_logo, "已离开游玩关卡")
+	GM.tas.set_auto_play(true)
+	ok(GM.tas.auto_play, "自动播放已开启")
+	ok(GM.tas.mode == TasManager.Mode.IDLE, "不在关卡内不会误触发回放")
+	GM.room_goto(A.rm_guardabot_play)
+	GM.tick()
+	ok(GM.tas.mode == TasManager.Mode.PLAY, "进入关卡自动开始回放")
+	var steps: int = 0
+	while GM.tas.mode == TasManager.Mode.PLAY and steps < 400:
+		GM.tick()
+		steps += 1
+	ok(GM.tas.mode == TasManager.Mode.IDLE, "自动回放完整跑完（%d 步）" % steps)
+	ok(GM.tas.auto_play, "回放结束后自动播放开关保持开启")
+	GM.tas.set_auto_play(false)
+	ok(not GM.tas.auto_play, "自动播放已关闭")
+
+
+## 回档黑屏回归：读档恢复时必须同步重建绘制状态，不再黑屏等下一次 tick。
+func _restore_draw_pass() -> void:
+	_load_level()
+	var m: GMObject = _mario()
+	ok(m != null, "回档黑屏测试：关卡已加载")
+	for i: int in 30:
+		GM.tick()
+	GM.tas.save_state(3)
+	for i: int in 5:
+		GM.tick()
+	GM.tas.load_state(3)
+	var presentation: PresentationController = GM.runtime._presentation
+	ok(presentation._has_actor_sample, "回档后绘制状态已同步重建（无黑屏窗口）")
+	ok(is_instance_valid(presentation.tracked_actor), "回档后跟踪对象有效")
+	var bucket_count: int = 0
+	for key: Variant in presentation._buckets:
+		bucket_count += (presentation._buckets[key] as Array).size()
+	ok(bucket_count > 0, "回档后存在可绘制实例（%d 个）" % bucket_count)
+	var restored: GMObject = _mario()
+	ok(restored != null and not restored._destroyed, "回档后 obj_mario 存在")
+
+
 func _ready() -> void:
 	GM.auto_tick = false
 	GM.tas.delete_tas_file("tas_selftest.smtas")
@@ -196,6 +272,10 @@ func _ready() -> void:
 	ok(Engine.time_scale == 1.0, "复位到 1x")
 
 	await _manual_input_pass()
+
+	_rng_input_pass()
+	_auto_play_pass()
+	_restore_draw_pass()
 
 	# 清理测试文件。
 	GM.tas.delete_tas_file("tas_selftest.smtas")

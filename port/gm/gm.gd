@@ -417,9 +417,13 @@ func tick() -> void:
 	for action: Callable in actions:
 		if action.is_valid():
 			action.call()
+	var room_before: int = runtime.room
 	tas.before_tick()
 	runtime.tick(auto_tick)
 	tas.after_tick()
+	# 自动播放：刚切换房间（进入游玩关卡）后自动开始 TAS 回放。
+	if runtime.room != room_before:
+		tas.maybe_auto_play()
 
 
 func _reset_for_test() -> void:

@@ -294,6 +294,12 @@ static func restore(snap: Dictionary) -> void:
 		runtime._collision.add_dirty(inst)
 	runtime._collision.flush()
 	runtime._lists_dirty = true
+	# 恢复跟踪对象：手动输入模式下的快照可能没有跟踪目标，按提供者重新定位。
+	if runtime._presentation.tracked_actor == null:
+		runtime._presentation.update_interpolation_target()
+	# 立即同步重建绘制指令：恢复过程中 clear_tracking 会清空全部画布项，
+	# 手动输入模式下渲染帧回调不会重绘，画面会一直黑到下一次 tick（回档黑屏）。
+	runtime.draw_frame()
 
 
 static func _rebuild_instances(runtime: RuntimeLoop, records: Array) -> Dictionary:
