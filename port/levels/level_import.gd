@@ -2,7 +2,7 @@ class_name LevelImport
 extends RefCounted
 ## Imports external level files (.swe, .smmne.json, .openwe.json) into the local library.
 
-const SUPPORTED_EXTENSIONS: Array[String] = [".swe", ".json"]
+const SUPPORTED_EXTENSIONS: Array[String] = [".swe", ".smm", ".json"]
 const INVALID_TITLE_CHARS: String = "/\\:*?\"<>|"
 
 static var _pending_callback: Callable = Callable()
@@ -45,7 +45,7 @@ static func title_for(path: String) -> String:
 	var lower: String = filename.to_lower()
 	for suffix: String in [
 		LevelCodecV1.EXTENSION, LevelCodecV1.LEGACY_JSON_EXTENSION,
-		LegacySweImporter.EXTENSION, ".json",
+		LegacySweImporter.EXTENSION, ".smm", ".json",
 	]:
 		if lower.ends_with(suffix):
 			filename = filename.left(-suffix.length())
@@ -134,7 +134,7 @@ static func choose_file(on_chosen: Callable) -> bool:
 	var filters: PackedStringArray = PackedStringArray()
 	if not OS.has_feature("android"):
 		filters.append("*.swe ; SMM:WE level")
-		filters.append("*.smmne.json,*.openwe.json,*.json ; SMM:NE level")
+		filters.append("*.smm,*.smmne.json,*.openwe.json,*.json ; SMM:NE level")
 	var handler: Callable = func(status: bool, paths: PackedStringArray, _filter: Variant = null) -> void:
 		_on_dialog_closed(status, paths, token)
 	DisplayServer.file_dialog_show(

@@ -130,6 +130,10 @@ func _allowed() -> bool:
 		A.obj_window_alert, A.obj_panel_save_load, A.obj_ventana, A.obj_panelparent,
 		A.obj_edit_menu, A.obj_gb_level, A.obj_apariencia, A.obj_bg_selection,
 		A.obj_ventana_mario, A.obj_ventana_water,
+		# 选项/设置窗口：背景与标签画在相机固定坐标，按钮在世界坐标。
+		# 若不屏蔽触屏平移，手指拖动会平移相机导致按钮整体错位移动、点击被吞。
+		A.obj_settings_panel, A.obj_configurar_controles, A.obj_window_select,
+		A.obj_settings_controls, A.obj_settings_custom, A.obj_ventana_water,
 	]
 	for blocker: int in blockers:
 		if GM.instance_exists(blocker):

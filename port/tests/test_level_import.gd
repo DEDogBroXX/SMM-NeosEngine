@@ -28,6 +28,8 @@ func _check(condition: bool, message: String) -> void:
 func _test_paths() -> void:
 	_check(LevelImport.is_supported_path("my level.swe"), "Accept .swe paths.")
 	_check(LevelImport.is_supported_path("my level.smmne.json"), "Accept .json paths.")
+	_check(LevelImport.is_supported_path("my level.smm"), "Accept .smm level paths.")
+	_check(LevelImport.title_for("my level.smm") == "my level", ".smm suffix is stripped from the title.")
 	_check(not LevelImport.is_supported_path("notes.txt"), "Reject unrelated files.")
 	var uri: String = "content://com.android.providers.downloads.documents/document/" \
 		+ "raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FMy%20Level.swe"

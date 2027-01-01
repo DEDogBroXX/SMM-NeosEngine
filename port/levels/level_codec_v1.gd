@@ -17,8 +17,13 @@ class Result extends RefCounted:
 		return error.is_empty()
 
 
+static func is_container_path(path: String) -> bool:
+	var lower: String = path.to_lower()
+	return lower.ends_with(".json") or lower.ends_with(".smm")
+
+
 static func read(path: String) -> Result:
-	if not path.to_lower().ends_with(".json"):
+	if not is_container_path(path):
 		return Result.new({}, "Expected a .json level path.")
 	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
 	if file == null:
@@ -34,7 +39,7 @@ static func decode(source: String) -> Result:
 
 
 static func write(path: String, document: Dictionary) -> String:
-	if not path.to_lower().ends_with(".json"):
+	if not is_container_path(path):
 		return "Expected a .json level path."
 	var checked: Result = validate(document)
 	if not checked.succeeded():

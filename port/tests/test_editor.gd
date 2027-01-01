@@ -521,6 +521,45 @@ func test_touch_drag_mario() -> void:
 	GM.tick()
 
 
+func test_touch_pan_settings_modal() -> void:
+	var output: Rect2 = GM.output_rect()
+	var persistent: GMObject = first(A.obj_persistent)
+	var old_android: float = persistent.modo_android
+	persistent.modo_android = 1.0
+	GM.tick()
+	var panel = GM.instance_create(0.0, 0.0, A.obj_settings_panel)
+	GM.tick()
+	GM.tick()
+	ok(GM.instance_exists(A.obj_settings_panel), "settings panel opens inside the editor")
+	var pan: EditorTouchPan = first(A.obj_editormanager)._touch_pan
+	ok(not pan.should_hold_press(), "settings panel disables touch press-hold")
+	var view_y_before: float = GM.camera_get_view_y(0)
+	var point: Vector2 = output.position + Vector2(0.5, 0.5) * output.size
+	_screen_touch(point, 0, true)
+	_screen_drag(point + Vector2(0.0, -0.2) * output.size.y, 0)
+	GM.tick()
+	GM.tick()
+	ok(not pan.is_panning(), "dragging over the settings panel never starts a touch pan")
+	ok(GM.camera_get_view_y(0) == view_y_before, "settings panel drag does not move the editor view")
+	_screen_touch(point, 0, false)
+	pan.handle_event(first(A.obj_editormanager), _make_touch_release_for_test(point))
+	pan.release()
+	if is_instance_valid(panel) and not panel._destroyed:
+		panel.instance_destroy()
+	GM.tick()
+	GM.tick()
+	persistent.modo_android = old_android
+	GM.tick()
+
+
+func _make_touch_release_for_test(point: Vector2) -> InputEventScreenTouch:
+	var touch: InputEventScreenTouch = InputEventScreenTouch.new()
+	touch.position = point
+	touch.index = 0
+	touch.pressed = false
+	return touch
+
+
 func test_touch_input_fields() -> void:
 	var level_name: String = "TouchInputLevel"
 	var level_ext: String = LevelCodecV1.EXTENSION
@@ -615,6 +654,7 @@ func _ready() -> void:
 	test_touch_pan()
 	test_touch_pan_stuck_recovery()
 	test_touch_drag_mario()
+	test_touch_pan_settings_modal()
 	_test_playtest_spawn_platform()
 	# Select a palette resource, then place through the global mouse event.
 	G.select_resource = A.obj_goomba_res

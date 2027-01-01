@@ -130,14 +130,42 @@ func _mouse_4() -> void:
 		return
 	GM.audio_stop_sound(A.snd_guardabot)
 	GM.audio_play_sound(A.snd_inventory, 0.0, false)
-	var filename: String = String(G.levelguardabot).get_file()
-	var source: String = GM._fix_path(G.directorio + G.levelguardabot)
-	var target: String = SmmDirs.levels_dir().path_join(filename)
-	var err: Error = DirAccess.copy_absolute(source, target)
-	if err == OK:
-		Scr.scr_toast(self, 0.0, Locale.tr_key(&"browser.export_ok") % filename)
+	_export_level_files()
+
+
+## 一次导出两种文件：.smm（关卡文件后缀，内容为游戏标准关卡 JSON 容器）与 .json。
+## 两者都能被游戏读取/导入；.smm 不会被库列表当作重复关卡列出。
+func _export_level_files() -> void:
+	var dir: String = SmmDirs.levels_dir()
+	DirAccess.make_dir_recursive_absolute(GM._fix_path(dir))
+	var source_name: String = String(G.levelguardabot).get_file()
+	var lower: String = source_name.to_lower()
+	var base: String = source_name
+	for suffix: String in [LevelCodecV1.EXTENSION, LevelCodecV1.LEGACY_JSON_EXTENSION, ".swe", ".smm", ".json"]:
+		if lower.ends_with(suffix):
+			base = source_name.left(source_name.length() - suffix.length())
+			break
+	var document: Dictionary = {}
+	var read_result: LevelCodecV1.Result = LevelFiles.read(G.directorio, source_name, G.drez)
+	if read_result.succeeded():
+		document = read_result.document
+	var smm_name: String = base + ".smm"
+	var json_name: String = base + ".json"
+	var err_smm: String = LevelCodecV1.write(dir.path_join(smm_name), document) if not document.is_empty() \
+		else _copy_fallback(source_name, smm_name)
+	var err_json: String = LevelCodecV1.write(dir.path_join(json_name), document) if not document.is_empty() \
+		else _copy_fallback(source_name, json_name)
+	if err_smm.is_empty() and err_json.is_empty():
+		Scr.scr_toast(self, 0.0, Locale.tr_key(&"browser.export_ok") % (smm_name + " / " + json_name))
 	else:
-		Scr.scr_toast(self, 1.0, Locale.tr_key(&"browser.export_fail") % error_string(err))
+		Scr.scr_toast(self, 1.0, Locale.tr_key(&"browser.export_fail") % (err_smm if not err_smm.is_empty() else err_json))
+
+
+func _copy_fallback(source_name: String, target_name: String) -> String:
+	var source: String = GM._fix_path(G.directorio + source_name)
+	var target: String = GM._fix_path(SmmDirs.levels_dir().path_join(target_name))
+	var err: Error = DirAccess.copy_absolute(source, target)
+	return "" if err == OK else error_string(err)
 
 
 # from objects/obj_gb_level/Destroy_0.gml

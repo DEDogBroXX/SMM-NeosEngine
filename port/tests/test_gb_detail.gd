@@ -31,12 +31,22 @@ func _ready() -> void:
 	var gb = GM.instance_create(0.0, 0.0, A.obj_guardabot)
 	gb.active = 1.0
 	var export_target: String = SmmDirs.levels_dir().path_join("gb_detail_test.json")
-	DirAccess.remove_absolute(export_target)
+	var export_smm: String = SmmDirs.levels_dir().path_join("gb_detail_test.smm")
+	DirAccess.remove_absolute(GM._fix_path(export_target))
+	DirAccess.remove_absolute(GM._fix_path(export_smm))
 	detail._alarm_0()
 	GM.mouse_override = Vector2(189.0, 133.0)
 	detail._mouse_4()
-	check(GM.file_exists(export_target), "export click copies the level into the levels dir")
-	DirAccess.remove_absolute(export_target)
+	check(GM.file_exists(export_smm), "export click writes the .smm level file")
+	check(GM.file_exists(export_target), "export click also writes the .json file")
+	check(LevelImport.is_supported_path("gb_detail_test.smm"), "importer accepts the .smm extension")
+	var smm_read: LevelCodecV1.Result = LevelImport.read_document(
+		GM._fix_path(export_smm), G.drez
+	)
+	check(smm_read.succeeded(), "exported .smm file can be read back as a level")
+	DirAccess.remove_absolute(GM._fix_path(export_target))
+	DirAccess.remove_absolute(GM._fix_path(export_smm))
+	GM.mouse_override = null
 	gb.instance_destroy()
 	if detail != null and not detail._destroyed:
 		detail._gm_draw()
