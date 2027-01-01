@@ -1,0 +1,127 @@
+name: Apply fix29 and build Android APK
+
+on:
+  push:
+    paths:
+      - patch29.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract patch into repository
+        run: |
+          unzip -o patch29.zip
+          rm -rf port/content/koopalings
+          rm -f \
+            port/assets/sprites/smm2_koopaling*.png \
+            port/assets/sprites/smm2_koopaling*.png.import \
+            port/assets/sprites/smm2_koopaling*.uid \
+            port/assets/characters/nsmbu_mario.png \
+            port/assets/characters/nsmbu_mario.png.import \
+            port/assets/characters/nsmbu_luigi.png \
+            port/assets/characters/nsmbu_luigi.png.import \
+            port/assets/characters/nsmbu_toad.png \
+            port/assets/characters/nsmbu_toad.png.import \
+            port/assets/characters/nsmbu_toadette.png \
+            port/assets/characters/nsmbu_toadette.png.import \
+            port/ui/hd/components/hd_character_overlay.gd \
+            port/ui/hd/components/hd_character_overlay.gd.uid \
+            port/ui/hd/world/hd_character_art.gd \
+            port/ui/hd/world/hd_character_art.gd.uid \
+            patch24.zip .github/workflows/apply-fix24.yml \
+            patch25.zip .github/workflows/apply-fix25.yml \
+            patch26.zip .github/workflows/apply-fix26.yml \
+            patch27.zip .github/workflows/apply-fix27.yml \
+            patch28.zip .github/workflows/apply-fix28.yml \
+            patch29.zip .github/workflows/apply-fix29.yml
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "Fix Mario spawn-point dragging and add export button to classic level details"
+            git push
+          fi
+
+  build:
+    needs: apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+
+      - name: Create debug keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Install Godot and export templates
+        run: |
+          mkdir -p ~/godot-download
+          cd ~/godot-download
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz
+          cp -r templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          godot --version
+
+      - name: Import project
+        run: godot --headless --path port --import --quit
+
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/port/android/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: smmne
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: smmne123456
+        run: |
+          test -f port/android/release.keystore
+          sed -i "s|^keystore/release=.*|keystore/release=\"$GITHUB_WORKSPACE/port/android/release.keystore\"|" port/export_presets.cfg
+          grep -n "^keystore/" port/export_presets.cfg
+          godot --headless --path port --export-release "Android" "$GITHUB_WORKSPACE/SMM-NeosEngine.apk"
+
+      - name: Verify APK
+        run: |
+          ls -lh SMM-NeosEngine.apk
+          $ANDROID_HOME/build-tools/36.1.0/apksigner verify SMM-NeosEngine.apk
+          $ANDROID_HOME/build-tools/36.1.0/aapt dump badging SMM-NeosEngine.apk | head -6
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SMM-NeosEngine-apk
+          path: SMM-NeosEngine.apk
+          if-no-files-found: error
