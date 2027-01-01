@@ -540,6 +540,10 @@
     "tas.input_clear": "清空",
     "tas.input_exit": "退出输入",
     "tas.input_frames": "第 %d 帧",
-    "tas.input_hint": "打开即录制：勾选按键后逐帧步进，每步记录 1 帧"
+    "tas.input_hint": "打开即录制：勾选按键后逐帧步进，每步记录 1 帧",
+    "editor.touch_pan_hint": "双指拖动移动视角",
+    "tas.quick_save": "存档",
+    "tas.quick_load": "回档",
+    "tas.import_file": "导入 TAS 文件"
   }
 }

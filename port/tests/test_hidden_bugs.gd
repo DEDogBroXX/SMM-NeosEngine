@@ -14,6 +14,7 @@ func _ready() -> void:
 	_test_release_edge()
 	_test_import_callback_token()
 	_test_truncated_sprite_wrap()
+	_test_touch_press_hold()
 	print("Hidden bug regression tests: %d failed" % _failures)
 	await GM._quit_for_test(1 if _failures else 0)
 
@@ -133,3 +134,55 @@ func _test_truncated_sprite_wrap() -> void:
 		and int(sprite.frame_src_rect(5).position.x) == 394,
 		"Truncated sprite cycles complete frames instead of freezing.",
 	)
+
+
+func _test_touch_press_hold() -> void:
+	var router: InputRouter = InputRouter.new()
+	router.initialize(get_viewport(), func(point: Vector2) -> Vector2: return point)
+	var button: int = int(GMCompatibility.mb_left)
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	var release: InputEventMouseButton = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	router.set_touch_press_hold(true)
+	router.handle_event(press)
+	router.begin_step()
+	_check(
+		not router.mouse_check_button(button) and not router.mouse_check_button_pressed(button),
+		"Touch press waits in the hold window before reaching the game.",
+	)
+	router.clear_mouse_buttons()
+	router.begin_step()
+	router.handle_event(release)
+	router.begin_step()
+	_check(
+		not router.mouse_check_button_pressed(button) and not router.mouse_check_button_released(button),
+		"Pan cancel discards both the held press and its release.",
+	)
+	router.handle_event(press)
+	for i: int in InputRouter.TOUCH_PRESS_HOLD_TICKS:
+		router.begin_step()
+	_check(
+		router.mouse_check_button_pressed(button) and router.mouse_check_button(button),
+		"A single touch press arrives after the hold window.",
+	)
+	router.handle_event(release)
+	router.begin_step()
+	_check(
+		router.mouse_check_button_released(button) and not router.mouse_check_button(button),
+		"A single touch release arrives one tick after its press.",
+	)
+	router.handle_event(press)
+	router.begin_step()
+	_check(not router.mouse_check_button_pressed(button), "A quick tap is still held during the window.")
+	router.handle_event(release)
+	router.begin_step()
+	_check(
+		router.mouse_check_button_pressed(button) and router.mouse_check_button(button),
+		"A quick tap flushes its press when released early.",
+	)
+	router.begin_step()
+	_check(router.mouse_check_button_released(button), "A quick tap delivers its release on the next tick.")
+	router.set_touch_press_hold(false)

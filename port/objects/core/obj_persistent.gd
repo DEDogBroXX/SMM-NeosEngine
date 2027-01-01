@@ -189,11 +189,10 @@ func _create() -> void:
 	G.numbers_lives = GM.font_add_sprite_ext(A.spr_numbers_lives, "0123456789", 0.0, 0.0)
 	directorio_temp = ""
 	if GM.os_type == GM.os_android:
-		# Android 分支不移植（port-plan §0）
-		# GML: global.directorio_temp = getDire1("SMM_WE")
-		# GML: global.directorio = (global.directorio_temp + "/")
-		# GML: global.directorio_temporal = (working_directory + "/temp/")
-		pass
+		# Android：在外部存储根目录创建 SMM_NE/{Levels,TAS}（含权限请求），
+		# 关卡保存/载入列表指向 SMM_NE/Levels。
+		SmmDirs.ensure_dirs()
+		G.editor.levels_directory = SmmDirs.levels_dir()
 	else:
 		G.editor.levels_directory = (GM.working_directory + "Niveles\\")
 	gamepad = GM.gamepad_is_connected(0)

@@ -24,6 +24,14 @@ func _create() -> void:
 			G.idioma = 1.0
 
 
+# from objects/obj_logo_c/Step_0.gml
+## 点击/触摸/任意按键立即关闭 logo 画面（原版要等满 240 帧计时）。
+func _step() -> void:
+	if GM.mouse_check_button_pressed(GM.mb_left) or GM.keyboard_check(GM.vk_anykey):
+		for inst in GM.with_list(A.obj_persistent):
+			inst.alarm[4] = 1.0
+
+
 # from objects/obj_logo_c/Draw_0.gml
 func _gm_draw() -> void:
 	GM.draw_set_font(G.font_google)

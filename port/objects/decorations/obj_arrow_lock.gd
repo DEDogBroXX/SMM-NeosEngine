@@ -12,6 +12,15 @@ func _step_end() -> void:
 		y = (GM.instance_find(A.obj_ground2, 0).y - 48.0)
 
 
+## 短路钩子：下方事件只在最近放置的 ground2 仍处于 pos_cal == 1 时有行为。
+func _skip_collision_event(_target: int, handler: StringName) -> bool:
+	if handler == &"_collision_obj_parent_resource":
+		if not GM.instance_exists(A.obj_ground2):
+			return true
+		return float(GM.instance_find(A.obj_ground2, 0).pos_cal) != 1.0
+	return false
+
+
 # from objects/obj_arrow_lock/Collision_obj_parent_resource.gml
 func _collision_obj_parent_resource(other: GMObject) -> void:
 	if GM.instance_exists(A.obj_ground2) and GM.instance_find(A.obj_ground2, 0).pos_cal == 1.0:

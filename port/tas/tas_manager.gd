@@ -16,7 +16,6 @@ enum Mode { IDLE, RECORD, PLAY, PLAY_PAUSE }
 const FORMAT_ID: String = "SMMNE-TAS"
 const FORMAT_VERSION: int = 1
 const FILE_EXT: String = ".smtas"
-const TAS_DIR: String = "user://tas"
 const SLOT_COUNT: int = 10
 const MIN_SPEED: float = 0.03125
 const MAX_SPEED: float = 8.0
@@ -33,6 +32,8 @@ var playback_index: int = 0
 ## 录制开始时的运行时快照；导入回放与状态分支都依赖它。
 var start_snapshot: Dictionary = {}
 var savestates: Array[Dictionary] = []
+## 最近一次快照槽位：quick_save 轮换、quick_load 读取。
+var last_state_slot: int = -1
 var speed: float = 1.0
 var show_input_display: bool = true
 var hotkeys_enabled: bool = true
@@ -312,6 +313,26 @@ func _notify(text: String) -> void:
 # 快照槽位
 # ------------------------------------------------------------------
 
+## 模拟器风格快捷存档：轮换写入下一个快照槽位。
+func quick_save() -> void:
+	save_state((last_state_slot + 1) % SLOT_COUNT)
+
+
+## 模拟器风格快捷回档：恢复最近一次保存的快照槽位。
+func quick_load() -> void:
+	if not has_state(last_state_slot):
+		last_state_slot = -1
+		for slot: int in savestates.size():
+			if not savestates[slot].is_empty():
+				last_state_slot = slot
+				break
+	if not has_state(last_state_slot):
+		last_error = "没有可回档的快照"
+		_notify(last_error)
+		return
+	load_state(last_state_slot)
+
+
 func save_state(slot: int) -> void:
 	if slot < 0 or slot >= SLOT_COUNT:
 		return
@@ -325,6 +346,7 @@ func save_state(slot: int) -> void:
 	while savestates.size() < SLOT_COUNT:
 		savestates.append({})
 	savestates[slot] = snap
+	last_state_slot = slot
 	_notify("快照已保存到槽位 %d" % slot)
 
 
@@ -435,8 +457,9 @@ func export_tas(filename: String) -> String:
 		_notify(last_error)
 		return last_error
 	var safe: String = _safe_name(filename)
-	DirAccess.make_dir_recursive_absolute(TAS_DIR)
-	var path: String = TAS_DIR + "/" + safe + FILE_EXT
+	var tas_dir: String = SmmDirs.tas_dir()
+	DirAccess.make_dir_recursive_absolute(tas_dir)
+	var path: String = tas_dir + "/" + safe + FILE_EXT
 	var legend: Dictionary = {}
 	for vk: int in KEY_NAMES:
 		legend[str(vk)] = KEY_NAMES[vk]
@@ -465,7 +488,7 @@ func export_tas(filename: String) -> String:
 func import_tas(filename: String) -> String:
 	# gdlint:disable=max-returns
 	last_error = ""
-	var path: String = filename if filename.begins_with("user://") else TAS_DIR + "/" + filename
+	var path: String = _tas_path(filename)
 	if not path.ends_with(FILE_EXT):
 		path += FILE_EXT
 	if not FileAccess.file_exists(path):
@@ -513,11 +536,17 @@ func import_tas(filename: String) -> String:
 	return ""
 
 
+## TAS 文件目录（Android: SMM_NE/TAS；桌面: user://SMM_NE/TAS）。
+func tas_dir() -> String:
+	return SmmDirs.tas_dir()
+
+
 func list_tas_files() -> Array[String]:
+	var tas_dir: String = SmmDirs.tas_dir()
 	var out: Array[String] = []
-	if not DirAccess.dir_exists_absolute(TAS_DIR):
+	if not DirAccess.dir_exists_absolute(tas_dir):
 		return out
-	var dir: DirAccess = DirAccess.open(TAS_DIR)
+	var dir: DirAccess = DirAccess.open(tas_dir)
 	if dir == null:
 		return out
 	dir.list_dir_begin()
@@ -532,10 +561,17 @@ func list_tas_files() -> Array[String]:
 
 
 func delete_tas_file(filename: String) -> String:
-	var path: String = TAS_DIR + "/" + filename if not filename.begins_with("user://") else filename
+	var path: String = _tas_path(filename)
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(path)
 	return ""
+
+
+## 相对文件名 -> TAS 目录内绝对路径；已是路径的按原样使用。
+func _tas_path(filename: String) -> String:
+	if filename.begins_with("user://") or filename.begins_with("/") or filename.contains("/"):
+		return filename
+	return SmmDirs.tas_dir() + "/" + filename
 
 
 func _frames_to_json() -> Array:
@@ -611,6 +647,7 @@ func reset() -> void:
 	Engine.time_scale = 1.0
 	last_error = ""
 	level_hint = ""
+	last_state_slot = -1
 	manual_active = false
 	manual_keys = PackedInt32Array()
 	_manual_prev_auto_tick = true

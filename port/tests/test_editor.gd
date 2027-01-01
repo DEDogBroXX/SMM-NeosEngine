@@ -278,6 +278,198 @@ func test_compat() -> void:
 	ok(GM.path_get_length(path) == 50.0 and GM.path_get_x(path, 0.5) == 15.0 and GM.path_get_y(path, 0.5) == 20.0, "dynamic rail path length and interpolation")
 
 
+func _screen_touch(point: Vector2, index: int, pressed: bool) -> void:
+	var event: InputEventScreenTouch = InputEventScreenTouch.new()
+	event.position = point
+	event.index = index
+	event.pressed = pressed
+	get_viewport().push_input(event, true)
+
+
+func _screen_drag(point: Vector2, index: int) -> void:
+	var event: InputEventScreenDrag = InputEventScreenDrag.new()
+	event.position = point
+	event.index = index
+	get_viewport().push_input(event, true)
+
+
+func test_touch_pan() -> void:
+	var manager: GMObject = first(A.obj_editormanager)
+	var output: Rect2 = GM.output_rect()
+	var start_x: float = manager.x
+	var start_cam: float = GM.camera_get_view_x(0)
+	var finger_a: Vector2 = output.position + Vector2(0.35, 0.5) * output.size
+	var finger_b: Vector2 = output.position + Vector2(0.45, 0.5) * output.size
+	_screen_touch(finger_a, 0, true)
+	_screen_touch(finger_b, 1, true)
+	GM.tick()
+	var frozen_x: float = GM.mouse_x
+	ok(GM.mouse_override != null, "two-finger touch freezes the game pointer")
+	for i: int in 8:
+		var shift: Vector2 = Vector2(-0.02 * output.size.x * float(i + 1), 0.0)
+		_screen_drag(finger_a + shift, 0)
+		_screen_drag(finger_b + shift, 1)
+		GM.tick()
+	var expected_dx: float = 0.16 * output.size.x * GM.camera_get_view_width(0) / output.size.x
+	ok(manager.x > start_x + expected_dx * 0.5, "two-finger drag pans the editor view")
+	ok(GM.camera_get_view_x(0) > start_cam + expected_dx * 0.5, "editor camera follows the pan")
+	ok(absf(GM.mouse_x - frozen_x) < 0.01, "pointer world position stays frozen while panning")
+	_screen_touch(finger_a + Vector2(-0.16 * output.size.x, 0.0), 0, false)
+	_screen_touch(finger_b + Vector2(-0.16 * output.size.x, 0.0), 1, false)
+	GM.tick()
+	GM.tick()
+	ok(GM.mouse_override == null, "lifting fingers releases the frozen pointer")
+	# Single finger on empty editor space pans too.
+	GM.mouse_override = null
+	manager.x = 192.0
+	manager.y = 324.0
+	manager.hspeed = 0.0
+	manager.vspeed = 0.0
+	GM.camera_set_view_pos(0, 0.0, 216.0)
+	GM.tick()
+	var single: Vector2 = output.position + Vector2(0.4, 0.3) * output.size
+	var before_single: float = manager.x
+	_screen_touch(single, 0, true)
+	GM.tick()
+	for i: int in 4:
+		_screen_drag(single + Vector2(-0.02 * output.size.x * float(i + 1), 0.0), 0)
+		GM.tick()
+	ok(manager.x > before_single + 1.0, "single finger drag on empty space pans the editor view")
+	_screen_touch(single + Vector2(-0.08 * output.size.x, 0.0), 0, false)
+	GM.tick()
+	GM.tick()
+	ok(GM.mouse_override == null, "single finger pan releases the frozen pointer")
+	# Android touch: a held first finger press must not place blocks once a pan starts.
+	GM.mouse_override = null
+	manager.x = 192.0
+	manager.y = 324.0
+	manager.hspeed = 0.0
+	manager.vspeed = 0.0
+	GM.camera_set_view_pos(0, 0.0, 216.0)
+	var persistent: GMObject = first(A.obj_persistent)
+	var old_android: float = persistent.modo_android
+	persistent.modo_android = 1.0
+	GM.tick()
+	G.select_resource = A.obj_goomba_res
+	G.editor_activity = 1.0
+	var before_list: Array = GM.with_list(A.obj_goomba_res).duplicate()
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	var release: InputEventMouseButton = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	GM.mouse_override = Vector2(153.6, 64.8)
+	GM._input(press)
+	_screen_touch(single, 0, true)
+	GM.tick()
+	ok(GM.with_list(A.obj_goomba_res).size() == before_list.size(), "first finger press is held before pan detection")
+	_screen_touch(finger_b, 1, true)
+	GM.tick()
+	for i: int in 4:
+		var pan_shift: Vector2 = Vector2(-0.02 * output.size.x * float(i + 1), 0.0)
+		_screen_drag(single + pan_shift, 0)
+		_screen_drag(finger_b + pan_shift, 1)
+		GM.tick()
+	ok(GM.mouse_override != null, "second finger takes over the held touch as a pan")
+	ok(GM.with_list(A.obj_goomba_res).size() == before_list.size(), "panning with a selected resource places no blocks")
+	_screen_touch(single + Vector2(-0.08 * output.size.x, 0.0), 0, false)
+	_screen_touch(finger_b + Vector2(-0.08 * output.size.x, 0.0), 1, false)
+	GM._input(release)
+	GM.tick()
+	GM.tick()
+	ok(GM.with_list(A.obj_goomba_res).size() == before_list.size(), "releasing a pan does not place a block")
+	GM.mouse_override = Vector2(153.6, 64.8)
+	GM._input(press)
+	_screen_touch(single, 0, true)
+	for i: int in 6:
+		GM.tick()
+	ok(GM.with_list(A.obj_goomba_res).size() == before_list.size() + 1, "single tap places a resource after the hold window")
+	_screen_touch(single, 0, false)
+	GM._input(release)
+	GM.tick()
+	GM.tick()
+	for inst: GMObject in GM.with_list(A.obj_goomba_res):
+		if not before_list.has(inst):
+			GM.instance_destroy(inst)
+	persistent.modo_android = old_android
+	G.select_resource = A.obj_resource_empty
+	GM.tick()
+	GM.mouse_override = null
+	manager.x = 192.0
+	manager.y = 324.0
+	manager.hspeed = 0.0
+	manager.vspeed = 0.0
+	GM.camera_set_view_pos(0, 0.0, 216.0)
+	GM.tick()
+
+
+func test_touch_input_fields() -> void:
+	var level_name: String = "TouchInputLevel"
+	var level_ext: String = LevelCodecV1.EXTENSION
+	var path: String = G.directorio + level_name + level_ext
+	GM.directory_create(G.directorio)
+	GM.file_delete(path)
+	var input: GMObject = GM.instance_create(100.0, 100.0, A.obj_input)
+	var desc: GMObject = GM.instance_create(100.0, 140.0, A.obj_input_desc)
+	input._create_touch_input()
+	desc._create_touch_input()
+	var name_field: LineEdit = input._touch_input
+	var desc_field: LineEdit = desc._touch_input
+	ok(name_field != null and name_field.virtual_keyboard_enabled, "touch name field asks for the virtual keyboard")
+	ok(desc_field != null and desc_field.virtual_keyboard_enabled, "touch description field asks for the virtual keyboard")
+	if name_field == null or desc_field == null:
+		return
+	var camera_pos: Vector2 = Vector2(GM.camera_get_view_x(0), GM.camera_get_view_y(0))
+	var camera_size: Vector2 = Vector2(GM.camera_get_view_width(0), GM.camera_get_view_height(0))
+	ok(
+		GM._output_to_view(name_field.position).is_equal_approx(
+			(Vector2(input.x, input.y) - camera_pos) * Vector2(384.0, 216.0) / camera_size
+		),
+		"touch name field aligns with the drawn field",
+	)
+	name_field.text = "T#o:u/c?h"
+	name_field.text_changed.emit(name_field.text)
+	ok(name_field.text == "Touch" and input.new_texto == "Touch", "touch name field removes banned characters")
+	var long_name: String = "W".repeat(80)
+	name_field.text = long_name
+	name_field.text_changed.emit(name_field.text)
+	ok(input.new_texto == "Touch" and name_field.text == "Touch", "touch name field rejects overflowing text")
+	name_field.text = level_name
+	name_field.text_changed.emit(name_field.text)
+	input._step()
+	ok(input.new_texto == level_name, "touch name field survives the legacy step path")
+	desc_field.text = "First line pushed past forty eight columns for the wrap"
+	desc_field.text_changed.emit(desc_field.text)
+	var raw_desc: String = "First line pushed past forty eight columns for the wrap"
+	var wrapped: String = raw_desc.substr(0, 48) + "\n" + raw_desc.substr(48)
+	ok(desc.new_texto == wrapped, "touch description wraps after 48 characters")
+	desc._step()
+	ok(G.desc == desc.new_texto, "touch description syncs into the level description")
+	desc_field.text = "D".repeat(95)
+	desc_field.text_changed.emit(desc_field.text)
+	ok(desc.new_texto.length() <= 91, "touch description rejects text over 91 characters")
+	desc_field.text = "Touch description"
+	desc_field.text_changed.emit(desc_field.text)
+	desc._step()
+	var accept: GMObject = GM.instance_create(200.0, 200.0, A.obj_button_notification_aceptar)
+	G.etiqueta1 = 0.0
+	G.etiqueta2 = 1.0
+	accept._mouse_4()
+	ticks(30)
+	ok(GM.file_exists(path), "touch-entered level name saves a level")
+	var result: LevelCodecV1.Result = LevelCodecV1.read(path)
+	ok(result.succeeded(), "touch-entered level saves valid JSON")
+	if result.succeeded():
+		ok(result.document["meta"]["description"] == "Touch description", "touch description reaches the saved level")
+	GM.instance_destroy(accept)
+	GM.instance_destroy(input)
+	GM.instance_destroy(desc)
+	ok(not name_field.visible, "destroying the dialog hides the touch field")
+	GM.file_delete(path)
+	GM.tick()
+
+
 func _ready() -> void:
 	GM.auto_tick = false
 	GM._reset_for_test()
@@ -298,7 +490,12 @@ func _ready() -> void:
 	ok(not GM.instance_exists(A.obj_load_level), "new-level initialization completes")
 	ok(first(A.obj_levelmanager).leveltime == 300.0, "new-level timer is 300")
 	ok(GM.camera_get_view_y(0) == 216.0, "editor starts at room view y=216")
-	ok(first(A.obj_mario_editor).y >= GM.camera_get_view_y(0) and first(A.obj_mario_editor).y < GM.camera_get_view_y(0) + GM.camera_get_view_height(0), "editor Mario starts inside the visible area")
+	var mario_y: float = first(A.obj_mario_editor).y
+	ok(
+		mario_y >= GM.camera_get_view_y(0) and mario_y < GM.camera_get_view_y(0) + GM.camera_get_view_height(0),
+		"editor Mario starts inside the visible area",
+	)
+	test_touch_pan()
 	_test_playtest_spawn_platform()
 	# Select a palette resource, then place through the global mouse event.
 	G.select_resource = A.obj_goomba_res
@@ -315,6 +512,7 @@ func _ready() -> void:
 		test_play()
 		test_pause_in_playtest()
 		test_save()
+		test_touch_input_fields()
 	test_compat()
 	_test_legacy_overwrite()
 	print("editor tests: %d checks, %d failed" % [_checks, _fails])

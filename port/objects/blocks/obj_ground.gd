@@ -10,6 +10,7 @@ var vent3 = null
 var vent4 = null
 var borde1 = null
 var borde2 = null
+var _ground_sprite_key: String = ""
 
 
 # from objects/obj_ground/Create_0.gml
@@ -79,7 +80,14 @@ func _outside_room() -> void:
 
 # from objects/obj_ground/Other_10.gml
 func _user_0() -> void:
-	sprite_index = Scr.scr_tiles_ground(self)
+	# scr_tiles_ground 只取决于这三个全局量；未变化时跳过重复计算与赋值。
+	var key: String = "%s|%s|%s" % [G.apariencia, G.bg_level, G.modo_noche]
+	if key == _ground_sprite_key:
+		return
+	_ground_sprite_key = key
+	var next_sprite: int = int(Scr.scr_tiles_ground(self))
+	if sprite_index != next_sprite:
+		sprite_index = next_sprite
 
 
 # from objects/obj_ground/Other_12.gml

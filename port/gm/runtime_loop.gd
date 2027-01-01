@@ -49,6 +49,9 @@ var _l_step_end: Array[GMObject] = []
 var _l_alarm: Array[GMObject] = []
 var _l_coll: Array[GMObject] = []
 var _l_mouse: Array[GMObject] = []
+var _l_mouse_global: Array[GMObject] = []
+## 上一 tick 处于 mouse-over 状态的实例，用于发送 Mouse_11 离开事件。
+var _mouse_over_list: Array[GMObject] = []
 var _l_key: Array[GMObject] = []
 var _l_other: Array[GMObject] = []
 var _l_anim_end: Array[GMObject] = []
@@ -961,7 +964,10 @@ func _list_add(inst: GMObject) -> void:
 	if m & 16:
 		_l_coll.append(inst)
 	if m & 32:
-		_l_mouse.append(inst)
+		if not inst._cls.mouse_inst.is_empty():
+			_l_mouse.append(inst)
+		if not inst._cls.mouse_global.is_empty():
+			_l_mouse_global.append(inst)
 	if m & 64:
 		_l_key.append(inst)
 	if m & 128:
@@ -981,6 +987,7 @@ func _refresh_lists() -> void:
 	_l_alarm = []
 	_l_coll = []
 	_l_mouse = []
+	_l_mouse_global = []
 	_l_key = []
 	_l_other = []
 	_l_anim_end = []
@@ -1075,6 +1082,32 @@ static func _compare_uid(p: GMObject, q: GMObject) -> bool:
 	return p._uid < q._uid
 
 
+static func _sort_by_uid_desc_small(items: Array) -> void:
+	for i: int in range(1, items.size()):
+		var current: GMObject = items[i]
+		var key: int = current._uid
+		var j: int = i - 1
+		while j >= 0 and (items[j] as GMObject)._uid < key:
+			items[j + 1] = items[j]
+			j -= 1
+		items[j + 1] = current
+
+
+## 碰撞候选通常只有几个；插入排序避免 sort_custom 的 Callable 调用开销。
+static func _sort_by_uid_small(items: Array) -> void:
+	if items.size() > 32:
+		items.sort_custom(_compare_uid)
+		return
+	for i: int in range(1, items.size()):
+		var current: GMObject = items[i]
+		var key: int = current._uid
+		var j: int = i - 1
+		while j >= 0 and (items[j] as GMObject)._uid > key:
+			items[j + 1] = items[j]
+			j -= 1
+		items[j + 1] = current
+
+
 func _run_list(list: Array[GMObject], method: StringName) -> void:
 	var c: int = _create_counter
 	_create_counter += 1
@@ -1156,18 +1189,36 @@ func _phase_keyboard() -> void:
 func _phase_mouse() -> void:
 	if _input.is_ui_modal_blocked():
 		return
-	if _l_mouse.is_empty() and not _lists_dirty:
+	if _l_mouse.is_empty() and _l_mouse_global.is_empty() and not _lists_dirty:
 		return
 	var c: int = _phase_begin()
 	var mx: float = mouse_x()
 	var my: float = mouse_y()
 	var none_down: bool = _input.mouse_check_button(GMCompatibility.mb_none)
-	var list: Array[GMObject] = _l_mouse
 	_collision.flush()
-	for i: int in range(list.size() - 1, -1, -1):
+	# 只有指针所在格子里的实例（以及上一 tick 悬停中的实例）可能命中 point_test，
+	# 逐个遍历全部带鼠标事件的实例在大关卡里非常昂贵。
+	var candidates: Array[GMObject] = []
+	for b: GMObject in _collision._collect(mx, my, mx, my):
+		if b._cc > c or b._destroyed or not b._active or b._cls.mouse_inst.is_empty():
+			continue
+		if b._bb_dirty:
+			b._bb_update()
+		if _collision.point_test(b, mx, my, true) and not candidates.has(b):
+			candidates.append(b)
+	var kept_over: Array[GMObject] = []
+	for b: GMObject in _mouse_over_list:
+		if not is_instance_valid(b) or b._destroyed or not b._active or b._cc > c:
+			continue
+		kept_over.append(b)
+		if not b._cls.mouse_inst.is_empty() and not candidates.has(b):
+			candidates.append(b)
+	_mouse_over_list = kept_over
+	if candidates.size() > 1:
+		_sort_by_uid_desc_small(candidates)
+	for inst: GMObject in candidates:
 		if _input.is_ui_modal_blocked():
 			return
-		var inst: GMObject = list[i]
 		if inst._cc > c or inst._destroyed or not inst._active:
 			continue
 		var m: Dictionary = inst._cls.mouse_inst
@@ -1189,13 +1240,16 @@ func _phase_mouse() -> void:
 				inst.call(m[3])
 			if not inst._mouse_over:
 				inst._mouse_over = true
+				if not _mouse_over_list.has(inst):
+					_mouse_over_list.append(inst)
 				if m.has(10):
 					inst.call(m[10])
 		elif inst._mouse_over:
 			inst._mouse_over = false
+			_mouse_over_list.erase(inst)
 			if m.has(11):
 				inst.call(m[11])
-	for inst: GMObject in list:
+	for inst: GMObject in _l_mouse_global:
 		if _input.is_ui_modal_blocked():
 			return
 		if inst._cc > c or inst._destroyed or not inst._active:
@@ -1304,6 +1358,9 @@ func _phase_collision() -> void:
 				continue
 			if a._destroyed or not a._active:
 				break
+			if not a._cls.guarded_collisions.is_empty() and a._cls.guarded_collisions.has(h[1]):
+				if a.call(&"_skip_collision_event", target, h[1]):
+					continue
 			_collision.flush()
 			if a._bb_dirty:
 				a._bb_update()
@@ -1338,7 +1395,7 @@ func _phase_collision() -> void:
 			if cands.is_empty():
 				continue
 			if cands.size() > 1:
-				cands.sort_custom(_compare_uid)
+				_sort_by_uid_small(cands)
 			for b: GMObject in cands:
 				if a._bb_dirty:
 					a._bb_update()

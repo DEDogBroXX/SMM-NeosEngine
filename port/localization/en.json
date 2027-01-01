@@ -540,6 +540,10 @@
     "tas.input_clear": "Clear",
     "tas.input_exit": "Exit",
     "tas.input_frames": "Frame %d",
-    "tas.input_hint": "Recording starts on open: toggle keys, then step one frame at a time"
+    "tas.input_hint": "Recording starts on open: toggle keys, then step one frame at a time",
+    "editor.touch_pan_hint": "Two-finger drag moves the view",
+    "tas.quick_save": "Save state",
+    "tas.quick_load": "Load state",
+    "tas.import_file": "Import TAS file"
   }
 }

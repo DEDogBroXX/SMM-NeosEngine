@@ -472,6 +472,14 @@ func set_ui_modal_blocked(blocked: bool) -> void:
 	_input_router.set_ui_modal_blocked(blocked)
 
 
+func clear_mouse_buttons() -> void:
+	_input_router.clear_mouse_buttons()
+
+
+func set_touch_press_hold(enabled: bool) -> void:
+	_input_router.set_touch_press_hold(enabled)
+
+
 func set_virtual_key_state(source: int, key: int, pressed: bool) -> void:
 	_input_router.set_virtual_key_state(source, key, pressed)
 

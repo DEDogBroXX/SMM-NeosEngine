@@ -540,6 +540,10 @@
     "tas.input_clear": "Limpiar",
     "tas.input_exit": "Salir",
     "tas.input_frames": "Fotograma %d",
-    "tas.input_hint": "Graba al abrir: marca teclas y avanza fotograma a fotograma"
+    "tas.input_hint": "Graba al abrir: marca teclas y avanza fotograma a fotograma",
+    "editor.touch_pan_hint": "Arrastra con dos dedos la vista",
+    "tas.quick_save": "Guardar estado",
+    "tas.quick_load": "Cargar estado",
+    "tas.import_file": "Importar archivo TAS"
   }
 }

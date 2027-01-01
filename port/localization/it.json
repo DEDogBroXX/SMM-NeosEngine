@@ -540,6 +540,10 @@
     "tas.input_clear": "Cancella",
     "tas.input_exit": "Esci",
     "tas.input_frames": "Fotogramma %d",
-    "tas.input_hint": "Registra all'apertura: seleziona i tasti e avanza fotogramma per fotogramma"
+    "tas.input_hint": "Registra all'apertura: seleziona i tasti e avanza fotogramma per fotogramma",
+    "editor.touch_pan_hint": "Trascina con due dita la vista",
+    "tas.quick_save": "Salva stato",
+    "tas.quick_load": "Carica stato",
+    "tas.import_file": "Importa file TAS"
   }
 }

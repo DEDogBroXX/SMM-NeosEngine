@@ -11,6 +11,7 @@ extends RefCounted
 
 const REF_KEY: String = "@tas_inst"
 const SPRITE_KEY: String = "@tas_spr"
+const SKIP_VALUE: Dictionary = {"@skip": true}
 
 ## 捕获时由 TasManager 注入的簿记信息（录制帧号 / 回放帧号 / 模式）。
 var meta: Dictionary = {}
@@ -42,9 +43,8 @@ static func _capture_runtime(runtime: RuntimeLoop) -> Dictionary:
 	data["current_time"] = runtime.current_time
 	data["room"] = runtime.room
 	data["room_persistent"] = runtime.room_persistent
-	data["room_code"] = _copy_value(runtime.room_code, {})
-	data["room_inst_code"] = _copy_value(runtime.room_inst_code, {})
-	data["room_setup"] = _copy_value(runtime.room_setup, {})
+	# room_code/room_inst_code/room_setup 存的是 Callable，无法序列化也不属于
+	# 游戏状态（随房间定义重建），因此不入快照。
 	data["_next_uid"] = runtime._next_uid
 	data["_create_counter"] = runtime._create_counter
 	data["_game_started"] = runtime._game_started
@@ -69,6 +69,13 @@ static func _capture_instances(runtime: RuntimeLoop) -> Array:
 		rec["obj"] = inst.object_index
 		rec["uid"] = inst._uid
 		rec["vars"] = _serialize_vars(inst)
+		var metas: Dictionary = {}
+		for meta_name: StringName in inst.get_meta_list():
+			var meta_value: Variant = inst.get_meta(meta_name)
+			if meta_value is bool or meta_value is int or meta_value is float \
+					or meta_value is String or meta_value is StringName:
+				metas[str(meta_name)] = meta_value
+		rec["metas"] = metas
 		for field: String in ["_uid", "_cc", "_mv", "_active", "_dying", "_room_inst_name"]:
 			rec[field] = inst.get(field)
 		out.append(rec)
@@ -231,20 +238,25 @@ static func _copy_value(value: Variant, spr_ids: Dictionary) -> Variant:
 		out.resize(value.size())
 		for i: int in value.size():
 			out[i] = _copy_value(value[i], spr_ids)
+			if out[i] is Dictionary and out[i].has("@skip"):
+				# 元素不可序列化（Callable 等）：整个容器跳过，保留当前值。
+				return SKIP_VALUE
 		return out
 	if value is Dictionary:
 		var dict: Dictionary = {}
 		for key: Variant in value:
 			dict[key] = _copy_value(value[key], spr_ids)
+			if dict[key] is Dictionary and dict[key].has("@skip"):
+				return SKIP_VALUE
 		return dict
 	if value is PackedByteArray or value is PackedInt32Array or value is PackedInt64Array \
 			or value is PackedFloat32Array or value is PackedFloat64Array \
 			or value is PackedStringArray or value is PackedVector2Array \
 			or value is PackedVector3Array or value is PackedColorArray:
 		return value.duplicate()
-	# 其余 Object/Callable/RID 等无法安全序列化，用哨兵标记；恢复时跳过，
-	# 避免把 null 写进类型化属性导致崩溃。
-	return {"@skip": true}
+	# 其余 Object/RefCounted/Callable/RID 等无法安全序列化，用哨兵标记；恢复时
+	# 跳过，避免把 null 写进类型化属性导致崩溃。
+	return SKIP_VALUE
 
 
 static func _sprite_index(sprite: GMSprite, spr_ids: Dictionary) -> int:
@@ -305,7 +317,10 @@ static func _rebuild_instances(runtime: RuntimeLoop, records: Array) -> Dictiona
 		inst._dying = bool(rec.get("_dying", false))
 		inst._room_inst_name = str(rec.get("_room_inst_name", ""))
 		runtime.instances.append(inst)
-		(runtime._pools[obj] as Array).append(inst)
+		var pool_id: int = obj
+		while pool_id >= 0:
+			(runtime._pools[pool_id] as Array).append(inst)
+			pool_id = runtime._compatibility.classes[pool_id].parent_id
 		runtime._inst_root.add_child(inst)
 		inst_map[inst._uid] = inst
 	# 呈现层：按创建顺序重新登记。
@@ -317,6 +332,9 @@ static func _rebuild_instances(runtime: RuntimeLoop, records: Array) -> Dictiona
 		if inst == null:
 			continue
 		_restore_vars(inst, rec.get("vars", {}), inst_map)
+		var metas: Dictionary = rec.get("metas", {})
+		for meta_name: String in metas:
+			inst.set_meta(StringName(meta_name), metas[meta_name])
 	# 活跃计数与 mover 列表。
 	runtime._n_active.fill(0)
 	var actives: Array[GMObject] = []
@@ -378,9 +396,6 @@ static func _restore_runtime(runtime: RuntimeLoop, data: Dictionary, inst_map: D
 	runtime.current_time = float(data.get("current_time", 0.0))
 	runtime.room = int(data.get("room", -1))
 	runtime.room_persistent = bool(data.get("room_persistent", false))
-	runtime.room_code = _paste_value(data.get("room_code", {}), inst_map)
-	runtime.room_inst_code = _paste_value(data.get("room_inst_code", {}), inst_map)
-	runtime.room_setup = _paste_value(data.get("room_setup", {}), inst_map)
 	runtime._next_uid = int(data.get("_next_uid", 1))
 	runtime._create_counter = int(data.get("_create_counter", 0))
 	runtime._game_started = bool(data.get("_game_started", true))
@@ -476,7 +491,7 @@ static func _restore_vars(target: Object, vars: Dictionary, inst_map: Dictionary
 			if current.get_typed_builtin() == TYPE_OBJECT:
 				var filtered: Array = []
 				for item: Variant in pasted:
-					if item != null:
+					if item is Object:
 						filtered.append(item)
 				current.assign(filtered)
 			else:

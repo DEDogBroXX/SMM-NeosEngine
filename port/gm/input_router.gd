@@ -24,6 +24,8 @@ const GP_AXISRH: int = 32787
 const GP_AXISRV: int = 32788
 
 const SLOT_COUNT: int = 4
+## 编辑器触屏：第一根手指按下时暂存鼠标按下边沿，等一小段 ticks 确认不是双指平移。
+const TOUCH_PRESS_HOLD_TICKS: int = 4
 
 var slot_frames: Array[PlayerInputFrame] = [
 	PlayerInputFrame.new(), PlayerInputFrame.new(), PlayerInputFrame.new(), PlayerInputFrame.new(),
@@ -35,8 +37,13 @@ var tas_override_keys: PackedInt32Array = PackedInt32Array()
 var keyboard_lastkey: int = 0
 var keyboard_key: int = 0
 var keyboard_string: String = ""
+var touch_press_hold_enabled: bool = false
 ## Optional logical viewport position, used by tests.
 var mouse_override: Variant = null
+var _held_mouse_press: PackedByteArray = PackedByteArray([0, 0, 0, 0])
+var _held_mouse_press_ticks: int = 0
+var _queued_release: PackedByteArray = PackedByteArray([0, 0, 0, 0])
+var _drop_mouse_release: PackedByteArray = PackedByteArray([0, 0, 0, 0])
 var _blocked: bool = false
 var _physical_keys: PackedByteArray = PackedByteArray()
 var _virtual_counts: PackedInt32Array = PackedInt32Array()
@@ -159,22 +166,38 @@ func handle_event(event: InputEvent) -> void:
 			elif ek.unicode >= 32:
 				keyboard_string += String.chr(ek.unicode)
 	elif event is InputEventMouseButton:
-		var em: InputEventMouseButton = event
-		var b: int = _mouse_button(em.button_index)
-		if em.pressed:
-			if em.button_index == MOUSE_BUTTON_WHEEL_UP:
-				_wheel_pend_up = true
-			elif em.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				_wheel_pend_down = true
-		if b > 0:
-			if em.pressed:
-				_mb_pend_press[b] = 1
-			elif _mb_down[b] != 0 or _mb_pend_press[b] != 0:
-				_mb_pend_release[b] = 1
+		_handle_mouse_button(event)
 	elif event is InputEventJoypadButton:
 		_joy_buttons[Vector2i(event.device, event.button_index)] = event.pressed
 	elif event is InputEventJoypadMotion:
 		_joy_axes[Vector2i(event.device, event.axis)] = event.axis_value
+
+
+func _handle_mouse_button(em: InputEventMouseButton) -> void:
+	var b: int = _mouse_button(em.button_index)
+	if em.pressed:
+		if em.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_wheel_pend_up = true
+		elif em.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_wheel_pend_down = true
+		if b > 0:
+			if touch_press_hold_enabled and _held_mouse_press[b] == 0 and _mb_down[b] == 0 and _mb_pend_press[b] == 0:
+				_held_mouse_press[b] = 1
+				_held_mouse_press_ticks = TOUCH_PRESS_HOLD_TICKS
+				_drop_mouse_release[b] = 0
+			else:
+				_mb_pend_press[b] = 1
+		return
+	if b <= 0:
+		return
+	if _drop_mouse_release[b] != 0:
+		_drop_mouse_release[b] = 0
+	elif _held_mouse_press[b] != 0:
+		_held_mouse_press[b] = 0
+		_mb_pend_press[b] = 1
+		_queued_release[b] = 1
+	elif _mb_down[b] != 0 or _mb_pend_press[b] != 0:
+		_mb_pend_release[b] = 1
 
 
 static func _mouse_button(button: int) -> int:
@@ -197,6 +220,40 @@ func set_ui_modal_blocked(blocked: bool) -> void:
 		clear_held_input(true)
 
 
+func clear_mouse_buttons() -> void:
+	for b: int in range(1, 4):
+		if _held_mouse_press[b] != 0 or _mb_pend_press[b] != 0 or _mb_down[b] != 0:
+			_drop_mouse_release[b] = 1
+	_held_mouse_press.fill(0)
+	_queued_release.fill(0)
+	_held_mouse_press_ticks = 0
+	_mb_down.fill(0)
+	_mb_pressed.fill(0)
+	_mb_released.fill(0)
+	_mb_pend_press.fill(0)
+	_mb_pend_release.fill(0)
+	_wheel_up = false
+	_wheel_down = false
+	_wheel_pend_up = false
+	_wheel_pend_down = false
+
+
+func set_touch_press_hold(enabled: bool) -> void:
+	if touch_press_hold_enabled == enabled:
+		return
+	touch_press_hold_enabled = enabled
+	if not enabled:
+		_flush_held_mouse_press()
+
+
+func _flush_held_mouse_press() -> void:
+	for b: int in range(1, 4):
+		if _held_mouse_press[b] != 0:
+			_mb_pend_press[b] = 1
+			_held_mouse_press[b] = 0
+	_held_mouse_press_ticks = 0
+
+
 func clear_held_input(preserve_external: bool = false) -> void:
 	for slot: int in slot_frames.size():
 		if not preserve_external or not _external_slots.has(slot):
@@ -215,6 +272,9 @@ func clear_held_input(preserve_external: bool = false) -> void:
 	_mb_released.fill(0)
 	_mb_pend_press.fill(0)
 	_mb_pend_release.fill(0)
+	_held_mouse_press.fill(0)
+	_queued_release.fill(0)
+	_held_mouse_press_ticks = 0
 	_any_pressed = false
 	_any_released = false
 	_wheel_up = false
@@ -294,6 +354,13 @@ func begin_step() -> void:
 		_apply_tas_override()
 	for frame: PlayerInputFrame in slot_frames:
 		frame.latch()
+	if _held_mouse_press[1] != 0 or _held_mouse_press[2] != 0 or _held_mouse_press[3] != 0:
+		if not touch_press_hold_enabled:
+			_flush_held_mouse_press()
+		else:
+			_held_mouse_press_ticks -= 1
+			if _held_mouse_press_ticks <= 0:
+				_flush_held_mouse_press()
 	_any_pressed = false
 	_any_released = false
 	for vk: int in 256:
@@ -321,6 +388,9 @@ func begin_step() -> void:
 			_mb_down[b] = 0
 		_mb_pend_press[b] = 0
 		_mb_pend_release[b] = 0
+		if _queued_release[b] != 0:
+			_mb_pend_release[b] = 1
+			_queued_release[b] = 0
 	_wheel_up = _wheel_pend_up
 	_wheel_down = _wheel_pend_down
 	_wheel_pend_up = false

@@ -2,6 +2,7 @@ class_name EditorManager
 extends GMObject
 
 const ViewGeometry = preload("res://gameplay/view_geometry.gd")
+static var _pan_hint_shown: bool = false
 
 var can_move: float = 0.0
 var velocidad: float = 0.0
@@ -39,6 +40,12 @@ var door_l_symbol_1: float = 0.0
 var door_l_symbol_2: float = 0.0
 var door_l_symbol_3: float = 0.0
 var door_l_symbol_4: float = 0.0
+var toast = null
+var texto = null
+var ancho = null
+var xx = null
+var yy = null
+var _touch_pan: EditorTouchPan = EditorTouchPan.new()
 
 
 # from objects/obj_editormanager/Create_0.gml
@@ -101,10 +108,21 @@ func _create() -> void:
 	door_l_symbol_3 = 0.0
 	door_l_symbol_4 = 0.0
 	alarm[2] = 1.0
+	set_process_unhandled_input(true)
+	if OS.has_feature("android") and not _pan_hint_shown:
+		_pan_hint_shown = true
+		Scr.scr_toast(self, 0.0, Locale.tr_key(&"editor.touch_pan_hint"))
+		if toast != null:
+			toast.large = 1.0
 
 
 # from objects/obj_editormanager/Step_1.gml
 func _step_begin() -> void:
+	_touch_pan.before_step()
+	var android_touch: bool = OS.has_feature("android") or float(
+		GM.instance_prop(A.obj_persistent, &"modo_android", 0.0)
+	) == 1.0
+	GM.set_touch_press_hold(android_touch and _touch_pan.should_hold_press())
 	_sync_hd_legacy_hud()
 	if G.instance_deactivate == 0.0:
 		if GM.instance_find(A.obj_levelmanager, 0).editor == 0.0:
@@ -137,6 +155,15 @@ func _sync_hd_legacy_hud() -> void:
 			inst.x = -10000.0
 			inst.y = -10000.0
 			inst.visible = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	_touch_pan.handle_event(self, event)
+
+
+func _cleanup() -> void:
+	_touch_pan.release()
+	GM.set_touch_press_hold(false)
 
 
 # from objects/obj_editormanager/Step_0.gml
@@ -413,17 +440,17 @@ func _alarm_2() -> void:
 			GM.instance_activate_region((GM.camera_get_view_x(GM.view_get_camera(0)) - 32.0), (GM.camera_get_view_y(GM.view_get_camera(0)) - 32.0), ((GM.camera_get_view_width(GM.view_get_camera(0)) + 32.0) + 32.0), ((GM.camera_get_view_height(GM.view_get_camera(0)) + 32.0) + 32.0), true)
 			GM.instance_deactivate_object(A.obj_parent_save)
 		else:
-			var _with_target43 = A.obj_parent_save
-			var _other42: GMObject = GM.other
-			GM.other = self
-			for inst in GM.with_list(_with_target43):
+			# 停用对非活跃对象是空操作，直接遍历活跃列表即可，避免每 2 tick 扫全部可保存对象。
+			var active_snapshot: Array = GM.runtime._active_list.duplicate()
+			for inst: GMObject in active_snapshot:
+				if inst._destroyed or not inst._active or inst._isa[A.obj_parent_save] == 0:
+					continue
 				if inst.exception == 0.0:
-					if GM.object_is_ancestor(inst.object_index, A.obj_parent_resource):
+					if inst._isa[A.obj_parent_resource] != 0:
 						if inst.drag == 0.0:
 							GM.instance_deactivate_object(inst)
 					else:
 						GM.instance_deactivate_object(inst)
-			GM.other = _other42
 			GM.instance_deactivate_object(A.obj_ground)
 			GM.instance_deactivate_object(A.obj_slopes)
 			GM.instance_deactivate_object(A.obj_ground2)

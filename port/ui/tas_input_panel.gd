@@ -23,6 +23,8 @@ var _step_one: Button
 var _step_ten: Button
 var _run_button: Button
 var _clear_button: Button
+var _import_button: Button
+var _file_box: VBoxContainer
 var _key_buttons: Dictionary[int, Button] = {}
 var _dragging: bool = false
 var _drag_offset: Vector2 = Vector2.ZERO
@@ -64,6 +66,7 @@ func _build_window() -> void:
 	_legend.add_theme_font_size_override("font_size", 12)
 	_legend.add_theme_color_override("font_color", Color("#b9c6da"))
 	column.add_child(_legend)
+	_build_import_section(column)
 	_window.reset_size()
 	_window.position = Vector2(10.0, 10.0)
 
@@ -106,6 +109,48 @@ func _build_key_row(parent: Control) -> void:
 		button.pressed.connect(_on_key_pressed.bind(key_id))
 		row.add_child(button)
 		_key_buttons[key_id] = button
+
+
+## 底部“导入 TAS 文件”入口：展开 SMM_NE/TAS 里的录像列表。
+func _build_import_section(parent: Control) -> void:
+	_import_button = _make_button("", Vector2(0.0, 36.0), false)
+	_import_button.name = "TasImportFile"
+	_import_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_import_button.pressed.connect(_toggle_file_list)
+	parent.add_child(_import_button)
+	_file_box = VBoxContainer.new()
+	_file_box.add_theme_constant_override("separation", 4)
+	_file_box.visible = false
+	parent.add_child(_file_box)
+
+
+func _toggle_file_list() -> void:
+	_file_box.visible = not _file_box.visible
+	if _file_box.visible:
+		_refresh_file_list()
+		_clamp_window()
+
+
+func _refresh_file_list() -> void:
+	for child: Node in _file_box.get_children():
+		child.queue_free()
+	for filename: String in GM.tas.list_tas_files():
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		_file_box.add_child(row)
+		var name_label: Label = Label.new()
+		name_label.text = filename
+		name_label.add_theme_font_size_override("font_size", 13)
+		name_label.add_theme_color_override("font_color", Color("#eef2f8"))
+		name_label.add_theme_font_override("font", HdUiFonts.for_locale())
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(name_label)
+		var import: Button = _make_button(Locale.tr_key(&"tas.import"), Vector2(64.0, 34.0), false)
+		import.pressed.connect(func() -> void:
+			GM.tas.import_tas(filename)
+			_refresh_file_list()
+		)
+		row.add_child(import)
 
 
 func _build_action_row(parent: Control) -> void:
@@ -181,7 +226,8 @@ func _apply_locale() -> void:
 	_step_one.text = Locale.tr_key(&"tas.input_step1")
 	_step_ten.text = Locale.tr_key(&"tas.input_step10")
 	_clear_button.text = Locale.tr_key(&"tas.input_clear")
-	for button: Button in [_exit_button, _step_one, _step_ten, _run_button, _clear_button]:
+	_import_button.text = Locale.tr_key(&"tas.import_file")
+	for button: Button in [_exit_button, _step_one, _step_ten, _run_button, _clear_button, _import_button]:
 		button.add_theme_font_override("font", font)
 	for key_id: int in _key_buttons:
 		var key_button: Button = _key_buttons[key_id]
@@ -251,12 +297,15 @@ func _pointer_global(event: InputEvent) -> Vector2:
 	return _header.global_position + event.position
 
 
-## 首次完成布局时停靠右上角：避开左上角的 TAS HUD 与通常的游玩区域。
+## 首次完成布局时停靠底部居中：避开左侧方向键、右侧跳跃键与顶部 HUD。
 func _on_resized() -> void:
 	if not _placed and size.x > 0.0:
 		_placed = true
 		_window.reset_size()
-		_window.position = Vector2(maxf(size.x - _window.size.x - 10.0, 0.0), 8.0)
+		_window.position = Vector2(
+			maxf((size.x - _window.size.x) * 0.5, 0.0),
+			maxf(size.y - _window.size.y - 10.0, 0.0),
+		)
 	_clamp_window()
 
 

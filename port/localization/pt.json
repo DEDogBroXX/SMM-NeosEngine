@@ -540,6 +540,10 @@
     "tas.input_clear": "Limpar",
     "tas.input_exit": "Sair",
     "tas.input_frames": "Quadro %d",
-    "tas.input_hint": "Grava ao abrir: marque as teclas e avance quadro a quadro"
+    "tas.input_hint": "Grava ao abrir: marque as teclas e avance quadro a quadro",
+    "editor.touch_pan_hint": "Arraste com dois dedos a visão",
+    "tas.quick_save": "Salvar estado",
+    "tas.quick_load": "Carregar estado",
+    "tas.import_file": "Importar arquivo TAS"
   }
 }

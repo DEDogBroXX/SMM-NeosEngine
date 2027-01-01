@@ -32,6 +32,11 @@ var has_animation_end: bool = false
 var has_outside_room: bool = false
 var has_outside_view0: bool = false
 var has_path_end: bool = false
+## 类上是否提供 _skip_collision_event(target, handler) 短路钩子。
+var has_skip_collision_event: bool = false
+## handler → true：该碰撞事件由带 _skip_collision_event 的基类实现且本类未重写，
+## 触发前先询问 _skip_collision_event，返回 true 时无需做候选收集与配对测试。
+var guarded_collisions: Dictionary = {}
 var has_draw: bool = false
 var has_draw_gui: bool = false
 var has_room_start: bool = false
@@ -118,3 +123,12 @@ func scan(inst: Object, name_to_id: Dictionary) -> void:
 	if has_animation_end:
 		list_mask |= 256
 	collisions.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	has_skip_collision_event = inst.has_method(&"_skip_collision_event")
+	guarded_collisions = {}
+	if has_skip_collision_event:
+		var gd: GDScript = inst.get_script() as GDScript
+		var source: String = gd.source_code if gd != null else ""
+		for entry: Array in collisions:
+			var handler: StringName = entry[1]
+			if not source.contains("func " + String(handler) + "("):
+				guarded_collisions[handler] = true

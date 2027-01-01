@@ -153,7 +153,7 @@ func _step_begin() -> void:
 		m_alpha = 0.5
 	else:
 		m_alpha = 1.0
-	if GM.instance_exists(A.obj_levelmanager) and GM.instance_find(A.obj_levelmanager, 0).editor == 1.0 and drag == 0.0 and (x >= GM.room_width or x < 0.0 or y >= GM.room_height or y < 0.0):
+	if GM.runtime.level_editor and drag == 0.0 and (x >= GM.room_width or x < 0.0 or y >= GM.room_height or y < 0.0):
 		instance_destroy()
 
 
@@ -265,6 +265,14 @@ func _collision_obj_key_res(other: GMObject) -> void:
 			GM.other = _other12
 
 
+## 运行时短路钩子：pos_cal != 1.0 时 _collision_obj_parent_resource 没有任何行为，
+## 无需为每对相邻资源做候选收集和配对测试（实测这是编辑器卡顿的主要来源）。
+func _skip_collision_event(_target: int, handler: StringName) -> bool:
+	if handler == &"_collision_obj_parent_resource":
+		return pos_cal != 1.0
+	return false
+
+
 # from objects/obj_parent_resource/Collision_obj_parent_resource.gml
 func _collision_obj_parent_resource(other: GMObject) -> void:
 	if pos_cal == 1.0 and other != self and GM.object_get_parent(other.object_index) != A.obj_parent_sounds:
@@ -316,7 +324,12 @@ func _user_4() -> void:
 
 # from objects/obj_parent_resource/Draw_0.gml
 func _gm_draw() -> void:
-	if GM.instance_find(A.obj_levelmanager, 0).editor == 0.0 or (Scr.outside_view(self) > 0.5):
+	if not GM.runtime.level_editor:
+		return
+	var cam: int = GM.view_get_camera(0)
+	var view_x: float = GM.camera_get_view_x(cam)
+	var view_y: float = GM.camera_get_view_y(cam)
+	if x < view_x - 32.0 or x > view_x + GM.camera_get_view_width(cam) + 32.0 or y < view_y - 32.0 or y > view_y + GM.camera_get_view_height(cam) + 32.0:
 		return
 	if drag == 1.0:
 		GM.draw_sprite_ext(grid_selected, drop_lock, x, y, 1.0, 1.0, 0.0, GM.c_white, 1.0)

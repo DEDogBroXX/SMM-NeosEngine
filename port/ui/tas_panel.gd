@@ -21,10 +21,11 @@ func _ready() -> void:
 	_status = _label()
 	form.add_child(_status)
 
+	_add_quick_state_buttons(form)
+	_add_slot_buttons(form)
 	_add_input_button(form)
 	_add_mode_buttons(form)
 	_add_speed_buttons(form)
-	_add_slot_buttons(form)
 	_add_edit_buttons(form)
 	_add_file_section(form)
 
@@ -59,6 +60,19 @@ func _open_tas_input() -> void:
 		return
 	dismissed.emit()
 	NativeUI.show_tas_input()
+
+
+## 顶部快捷快照行：模拟器风格的“存档 / 回档”。
+func _add_quick_state_buttons(form: VBoxContainer) -> void:
+	var row: HBoxContainer = _row(form)
+	var save: Button = action(row, "", func() -> void: GM.tas.quick_save())
+	save.name = "TasQuickSave"
+	save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	localize_text(&"tas.quick_save", save.set_text)
+	var load: Button = action(row, "", func() -> void: GM.tas.quick_load())
+	load.name = "TasQuickLoad"
+	load.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	localize_text(&"tas.quick_load", load.set_text)
 
 
 func _add_mode_buttons(form: VBoxContainer) -> void:
@@ -154,6 +168,12 @@ func _add_file_section(form: VBoxContainer) -> void:
 	var export: Button = action(export_row, "", _on_export)
 	export.name = "TasExport"
 	localize_text(&"tas.export", export.set_text)
+	# 底部显式导入入口：TAS 目录里没有文件时也始终可见。
+	var import_row: HBoxContainer = _row(form)
+	var import: Button = action(import_row, "", func() -> void: _add_file_rows())
+	import.name = "TasImportFile"
+	import.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	localize_text(&"tas.import_file", import.set_text)
 	var files_label: Label = _label()
 	localize_text(&"tas.files", files_label.set_text)
 	form.add_child(files_label)

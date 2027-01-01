@@ -51,7 +51,7 @@ TIERS = (
         "test_mp_transfer", "test_mp_sync_smoke", "test_localization", "test_torpedo_launcher",
         "test_theme_registry", "test_powerup_registry", "test_native_assets", "test_sprite_paging",
         "test_level_import", "test_hidden_bugs", "test_touch_layout", "test_generic_editor_entity",
-        "test_tas",
+        "test_tas", "test_tas_replay",
         "test_modern_content", "test_crash_guards", "test_five_features",
     )) + (
         Suite("test_entity_registry", 180),
