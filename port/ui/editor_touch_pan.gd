@@ -22,6 +22,9 @@ var _frozen_world: Vector2 = Vector2.ZERO
 var _manager: EditorManager = null
 var _release_override: bool = false
 var _quiet_frames: int = 0
+## 手指按在编辑器马里奥（出生点）上时，不延迟鼠标按下边沿：
+## 否则拖动一旦开始，延迟后的 pressed 会在手指已移开的坐标派发，马里奥永远拖不动。
+var _skip_hold: bool = false
 
 
 func before_step() -> void:
@@ -34,6 +37,7 @@ func before_step() -> void:
 			_panning = false
 			_two_fingers = false
 			_manager = null
+			_skip_hold = false
 			if GM.mouse_override != null:
 				_release_override = true
 		elif _panning:
@@ -45,8 +49,13 @@ func before_step() -> void:
 
 
 ## 编辑区（无弹窗）内才延迟单指按下的鼠标边沿，用来区分点击与双指平移。
+## 按住出生点马里奥时立即派发，保证拖拽不丢边沿。
 func should_hold_press() -> bool:
-	return _allowed()
+	return _allowed() and not _skip_hold
+
+
+func is_panning() -> bool:
+	return _panning
 
 
 func release() -> void:
@@ -54,6 +63,7 @@ func release() -> void:
 	_panning = false
 	_manager = null
 	_release_override = false
+	_skip_hold = false
 	if GM.mouse_override != null:
 		GM.mouse_override = null
 
@@ -77,6 +87,7 @@ func _handle_touch(manager: EditorManager, touch: InputEventScreenTouch) -> void
 	if touch.pressed:
 		_points[touch.index] = touch.position
 		if _points.size() == 1:
+			_skip_hold = _on_mario(manager, touch.position)
 			if _can_start_single(manager, touch.position):
 				_begin(manager, false)
 		elif _points.size() == 2:
@@ -84,6 +95,8 @@ func _handle_touch(manager: EditorManager, touch: InputEventScreenTouch) -> void
 		return
 	var was_two: bool = _two_fingers
 	_points.erase(touch.index)
+	if _points.is_empty():
+		_skip_hold = false
 	if _panning and (_points.is_empty() or was_two):
 		_panning = false
 	if _points.is_empty() and GM.mouse_override != null:
@@ -158,10 +171,22 @@ func _can_start_single(manager: EditorManager, screen_position: Vector2) -> bool
 	var world: Vector2 = _world_point(manager, screen_position)
 	if manager.collision_point(world.x, world.y, A.obj_parent_resource, false, false) != null:
 		return false
+	# 按在编辑器马里奥身上是"拖动出生点"，绝不能当作空白区开始平移，
+	# 否则拖拽点击被吞、视角反而跟着手指跑。
+	if _on_mario(manager, screen_position):
+		return false
 	return manager.collision_point(world.x, world.y, A.obj_parent_save, false, false) == null
 
 
+func _on_mario(manager: EditorManager, screen_position: Vector2) -> bool:
+	var world: Vector2 = _world_point(manager, screen_position)
+	return manager.collision_point(world.x, world.y, A.obj_mario_editor, false, false) != null
+
+
 func _begin(manager: EditorManager, two_fingers: bool) -> void:
+	if two_fingers and (G.cursor == 1.0 or _skip_hold):
+		# 拖拽马里奥进行中第二根手指到达：继续拖拽，不抢成双指平移。
+		return
 	if not _panning:
 		# 以手指中心对应的世界坐标作为锚点：平移时该点始终停在手指下方。
 		_frozen_world = _world_point(manager, _center_of_points())
@@ -177,6 +202,7 @@ func _cancel() -> void:
 	_points.clear()
 	_panning = false
 	_manager = null
+	_skip_hold = false
 	if GM.mouse_override != null:
 		_release_override = true
 

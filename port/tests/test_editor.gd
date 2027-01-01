@@ -466,6 +466,61 @@ func test_touch_pan_stuck_recovery() -> void:
 	GM.tick()
 
 
+## 按住编辑器马里奥必须拖动出生点，而不是误触单指平移把点击吞掉。
+func test_touch_drag_mario() -> void:
+	var output: Rect2 = GM.output_rect()
+	var persistent: GMObject = first(A.obj_persistent)
+	var old_android: float = persistent.modo_android
+	persistent.modo_android = 1.0
+	GM.tick()
+	var mario: GMObject = first(A.obj_mario_editor)
+	var old_pos: Vector2 = Vector2(mario.x, mario.y)
+	var mario_screen: Vector2 = output.position + Vector2(
+		(old_pos.x + 8.0 - GM.camera_get_view_x(0)) / GM.camera_get_view_width(0),
+		(old_pos.y + 8.0 - GM.camera_get_view_y(0)) / GM.camera_get_view_height(0),
+	) * output.size
+	_screen_touch(mario_screen, 0, true)
+	# mouse_override 是视图坐标（0..384 x 0..216），马里奥世界坐标减去相机偏移。
+	GM.mouse_override = Vector2(
+		mario.x + 8.0 - GM.camera_get_view_x(0),
+		mario.y + 8.0 - GM.camera_get_view_y(0),
+	)
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	GM._input(press)
+	GM.tick()
+	ok(not first(A.obj_editormanager)._touch_pan.is_panning(), "pressing Mario never starts a single-finger pan")
+	ok(not first(A.obj_editormanager)._touch_pan.should_hold_press(), "pressing Mario disables press-hold")
+	for i: int in 8:
+		GM.tick()
+	ok(mario.drag == 1.0, "holding Mario starts the drag after the hold window")
+	var target_view: Vector2 = Vector2(0.62 * GM.camera_get_view_width(0), 0.4 * GM.camera_get_view_height(0))
+	var target_screen: Vector2 = output.position + Vector2(0.62, 0.4) * output.size
+	GM.mouse_override = target_view
+	_screen_drag(target_screen, 0)
+	GM.tick()
+	GM.tick()
+	ok(not first(A.obj_editormanager)._touch_pan.is_panning(), "dragging Mario never turns into a pan")
+	_screen_touch(target_screen, 0, false)
+	var release: InputEventMouseButton = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.pressed = false
+	GM._input(release)
+	GM.tick()
+	GM.tick()
+	GM.mouse_override = null
+	ok(mario.drag == 0.0, "releasing the finger drops Mario")
+	ok(Vector2(mario.x, mario.y) != old_pos, "Mario ends up at the drop position")
+	# 还原出生点，避免影响后续 playtest 相关测试。
+	mario.x = old_pos.x
+	mario.y = old_pos.y
+	GM.tick()
+	GM.tick()
+	persistent.modo_android = old_android
+	GM.tick()
+
+
 func test_touch_input_fields() -> void:
 	var level_name: String = "TouchInputLevel"
 	var level_ext: String = LevelCodecV1.EXTENSION
@@ -559,6 +614,7 @@ func _ready() -> void:
 	)
 	test_touch_pan()
 	test_touch_pan_stuck_recovery()
+	test_touch_drag_mario()
 	_test_playtest_spawn_platform()
 	# Select a palette resource, then place through the global mouse event.
 	G.select_resource = A.obj_goomba_res

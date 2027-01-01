@@ -10,6 +10,15 @@ var entorno_image = null
 var index_stamp: float = 0.0
 var text_draw: Array = []
 var text: Array = []
+## 导出关卡按钮（与游玩按钮同款底图，画在 (184,128)，点击后复制到"我的关卡"目录）。
+var export_press: float = 0.0
+var export_text = null
+## scr_toast 会把提示写进调用者的这些字段。
+var texto = null
+var ancho = null
+var xx = null
+var yy = null
+var toast = null
 
 
 # from objects/obj_gb_level/Create_0.gml
@@ -27,6 +36,9 @@ func _create() -> void:
 	modo_noche = 0.0
 	entorno_image = 0.0
 	index_stamp = 0.0
+	export_press = 0.0
+	export_text = Locale.tr_key(&"browser.export")
+	alarm[0] = 15.0
 	for i: int in range(14):
 		GM.aset(text_draw, i, Scr.scr_language(self, float(52 + i)))
 	GM.aset(text_draw, 14, "Link")
@@ -101,6 +113,33 @@ func _create() -> void:
 		G.tag2_pub = text[int(G.etiqueta2_temp)]
 
 
+# from objects/obj_gb_level/Alarm_0.gml
+func _alarm_0() -> void:
+	export_press = 1.0
+
+
+# from objects/obj_gb_level/Mouse_4.gml
+func _mouse_4() -> void:
+	if export_press != 1.0 or G.levelguardabot == "":
+		return
+	if GM.instance_prop(A.obj_guardabot, &"active", 0.0) != 1.0:
+		return
+	var bx: float = GM.camera_get_view_x(GM.view_get_camera(0)) + 184.0
+	var by: float = GM.camera_get_view_y(GM.view_get_camera(0)) + 128.0
+	if GM.mouse_x < bx or GM.mouse_x > (bx + 109.0) or GM.mouse_y < by or GM.mouse_y > (by + 21.0):
+		return
+	GM.audio_stop_sound(A.snd_guardabot)
+	GM.audio_play_sound(A.snd_inventory, 0.0, false)
+	var filename: String = String(G.levelguardabot).get_file()
+	var source: String = GM._fix_path(G.directorio + G.levelguardabot)
+	var target: String = SmmDirs.levels_dir().path_join(filename)
+	var err: Error = DirAccess.copy_absolute(source, target)
+	if err == OK:
+		Scr.scr_toast(self, 0.0, Locale.tr_key(&"browser.export_ok") % filename)
+	else:
+		Scr.scr_toast(self, 1.0, Locale.tr_key(&"browser.export_fail") % error_string(err))
+
+
 # from objects/obj_gb_level/Destroy_0.gml
 func _destroy() -> void:
 	for inst in GM.with_list(A.obj_bt_gb_play):
@@ -147,3 +186,13 @@ func _gm_draw() -> void:
 	GM.draw_set_color(GM.c_white)
 	GM.draw_text((GM.camera_get_view_x(GM.view_get_camera(0)) + 47.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 144.0), GM.string_hash_to_newline(fecha))
 	GM.draw_text((GM.camera_get_view_x(GM.view_get_camera(0)) + 152.0), (GM.camera_get_view_y(GM.view_get_camera(0)) + 144.0), GM.string_hash_to_newline(hora))
+	# 导出关卡按钮：与游玩按钮同款底图 + 扳手图标，位于游玩按钮下方。
+	var export_x: float = GM.camera_get_view_x(GM.view_get_camera(0)) + 184.0
+	var export_y: float = GM.camera_get_view_y(GM.view_get_camera(0)) + 128.0
+	GM.draw_sprite(A.spr_bt_play, 0.0, export_x, export_y)
+	GM.draw_set_font(G.font_google)
+	GM.draw_set_color(GM.make_colour_rgb(29.0, 42.0, 67.0))
+	GM.draw_set_halign(GM.fa_center)
+	GM.draw_text((export_x + 54.5), (export_y + 2.0), GM.string_hash_to_newline(export_text))
+	GM.draw_set_halign(GM.fa_left)
+	GM.draw_sprite(A.spr_gb_btn_icons, 1.0, export_x, export_y)

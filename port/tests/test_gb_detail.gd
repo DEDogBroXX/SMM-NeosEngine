@@ -26,6 +26,18 @@ func _ready() -> void:
 	check(GM.instance_exists(A.obj_bt_gb_play), "play button exists")
 	check(GM.instance_exists(A.obj_bt_gb_edit), "edit button exists")
 	check(GM.instance_exists(A.obj_bt_gb_delete), "delete button exists")
+	check(detail.has_method(&"_mouse_4") and detail.has_method(&"_alarm_0"), "detail owns the export button handler")
+	# 导出：模拟延迟可点后，在导出按钮 (184,128)+(109x21) 内点击，关卡应被复制到"我的关卡"目录。
+	var gb = GM.instance_create(0.0, 0.0, A.obj_guardabot)
+	gb.active = 1.0
+	var export_target: String = SmmDirs.levels_dir().path_join("gb_detail_test.json")
+	DirAccess.remove_absolute(export_target)
+	detail._alarm_0()
+	GM.mouse_override = Vector2(189.0, 133.0)
+	detail._mouse_4()
+	check(GM.file_exists(export_target), "export click copies the level into the levels dir")
+	DirAccess.remove_absolute(export_target)
+	gb.instance_destroy()
 	if detail != null and not detail._destroyed:
 		detail._gm_draw()
 		detail.instance_destroy()
