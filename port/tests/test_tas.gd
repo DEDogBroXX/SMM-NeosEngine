@@ -144,33 +144,36 @@ func _manual_input_pass() -> void:
 	ok(NativeUI.find_child("TasInputWindow", true, false) == null, "关闭后手柄窗口已移除")
 
 
-## RNG 随机输入：每帧随机生成按键、不消耗游戏随机源、关闭后清空。
+## RNG 种子控制：设置后游戏随机源可复现，进入关卡自动重播种。
 func _rng_input_pass() -> void:
 	_load_level()
-	var err: String = GM.tas.start_manual_input()
-	ok(err.is_empty() and GM.tas.manual_active, "RNG 测试：手动输入已开启")
-	var jump_key: int = int(G.config.get("key_jump"))
-	ok(jump_key > 0, "跳跃键配置有效（%d）" % jump_key)
-	GM.tas.set_rng_enabled(true)
-	ok(GM.tas.rng_enabled, "RNG 随机输入已开启")
-	var game_rng_state: int = GM.runtime._compatibility._rng.state
-	GM.tas._roll_rng_keys()
-	ok(GM.runtime._compatibility._rng.state == game_rng_state, "RNG 掷键不消耗游戏随机源")
-	var seen: Dictionary = {}
-	for i: int in 40:
-		GM.tas.step_manual(1)
-		seen[str(GM.tas.manual_keys)] = true
-		ok(GM.tas.frames.size() == i + 1, "RNG 步进继续录制（帧 %d）" % (i + 1))
-	ok(seen.size() > 1, "RNG 每帧生成不同按键组合（%d 种）" % seen.size())
-	var keys_valid: bool = true
-	for vk: Variant in GM.tas.manual_keys:
-		if int(vk) <= 0 or int(vk) >= 256:
-			keys_valid = false
-	ok(keys_valid, "RNG 生成的键码都在有效范围内")
-	GM.tas.set_rng_enabled(false)
-	ok(not GM.tas.rng_enabled and GM.tas.manual_keys.is_empty(), "关闭 RNG 清空随机按键")
-	GM.tas.stop_manual_input()
-	ok(not GM.tas.manual_active and GM.tas.mode == TasManager.Mode.IDLE, "RNG 测试结束退出手动输入")
+	GM.tas.set_rng_seed(12345)
+	ok(GM.tas.rng_seed_active and GM.tas.rng_seed == 12345, "RNG 种子已设置")
+	ok(GM.runtime._compatibility._rng.seed == 12345, "游戏随机源已按种子播种")
+	var seq_a: Array[float] = []
+	for i: int in 8:
+		seq_a.append(GM.random(1.0))
+	GM.tas.set_rng_seed(12345)
+	var seq_b: Array[float] = []
+	for i: int in 8:
+		seq_b.append(GM.random(1.0))
+	ok(seq_a == seq_b, "同种子随机序列完全一致（可复现）")
+	GM.tas.set_rng_seed(777)
+	GM.room_goto(A.rm_logo)
+	GM.tick()
+	GM.room_goto(A.rm_guardabot_play)
+	GM.tick()
+	ok(GM.runtime._compatibility._rng.seed == 777, "进入游玩关卡自动重设种子")
+	GM.tas.clear_rng_seed()
+	ok(not GM.tas.rng_seed_active, "清除种子后恢复随机播种")
+	# 录制几帧，给自动播放测试提供可回放录像与起始快照。
+	var record_err: String = GM.tas.start_manual_input()
+	if record_err.is_empty():
+		for i: int in 3:
+			GM.tas.step_manual(1)
+		GM.tas.stop_manual_input()
+	ok(GM.tas.frames.size() > 0 and not GM.tas.start_snapshot.is_empty(),
+		"种子测试结束已补录回放素材")
 
 
 ## 自动播放：开启开关后进入游玩关卡自动开始回放，完整跑完回空闲。
@@ -187,6 +190,13 @@ func _auto_play_pass() -> void:
 	ok(GM.tas.mode == TasManager.Mode.IDLE, "不在关卡内不会误触发回放")
 	GM.room_goto(A.rm_guardabot_play)
 	GM.tick()
+	# 开场卡片（obj_mariostart）播放期间处于待命，不立即恢复快照。
+	if GM.instance_exists(A.obj_mariostart):
+		ok(GM.tas.mode == TasManager.Mode.IDLE and GM.tas._auto_play_pending,
+			"开场卡片播放中不启动回放（待命）")
+		for inst: GMObject in GM.with_list(A.obj_mariostart):
+			inst.instance_destroy()
+		GM.tick()
 	ok(GM.tas.mode == TasManager.Mode.PLAY, "进入关卡自动开始回放")
 	var steps: int = 0
 	while GM.tas.mode == TasManager.Mode.PLAY and steps < 400:

@@ -30,7 +30,8 @@ var _run_button: Button
 var _clear_button: Button
 var _import_button: Button
 var _auto_button: Button
-var _rng_button: Button
+var _rng_edit: LineEdit
+var _rng_apply: Button
 var _speed_label: Label
 var _name_edit: LineEdit
 var _export_button: Button
@@ -184,7 +185,7 @@ func _build_state_row(parent: Control) -> void:
 	load.text = Locale.tr_key(&"tas.quick_load")
 
 
-## 自动播放 / RNG 随机输入开关行。
+## 自动播放开关行 + RNG 种子输入行。
 func _build_auto_row(parent: Control) -> void:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.name = "TasAutoRow"
@@ -195,11 +196,37 @@ func _build_auto_row(parent: Control) -> void:
 	_auto_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_auto_button.toggled.connect(func(on: bool) -> void: GM.tas.set_auto_play(on))
 	row.add_child(_auto_button)
-	_rng_button = _make_button("", Vector2(0.0, 42.0), true)
-	_rng_button.name = "TasRng"
-	_rng_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rng_button.toggled.connect(func(on: bool) -> void: GM.tas.set_rng_enabled(on))
-	row.add_child(_rng_button)
+
+	# RNG 种子控制：输入数字种子并应用；清空后应用则恢复随机播种。
+	var seed_row: HBoxContainer = HBoxContainer.new()
+	seed_row.name = "TasSeedRow"
+	seed_row.add_theme_constant_override("separation", 6)
+	parent.add_child(seed_row)
+	_rng_edit = LineEdit.new()
+	_rng_edit.name = "TasRngSeed"
+	_rng_edit.custom_minimum_size = Vector2(120, 42)
+	_rng_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rng_edit.add_theme_font_size_override("font_size", 15)
+	_rng_edit.placeholder_text = Locale.tr_key(&"tas.rng_placeholder")
+	_rng_edit.max_length = 10
+	seed_row.add_child(_rng_edit)
+	_rng_apply = _make_button("", Vector2(96.0, 42.0), false)
+	_rng_apply.name = "TasRngApply"
+	_rng_apply.pressed.connect(_on_rng_apply)
+	seed_row.add_child(_rng_apply)
+
+
+## 应用 RNG 种子：输入为空时清除种子（恢复随机）。
+func _on_rng_apply() -> void:
+	var text: String = _rng_edit.text.strip_edges()
+	if text.is_empty():
+		GM.tas.clear_rng_seed()
+	else:
+		if text.is_valid_int():
+			GM.tas.set_rng_seed(int(text))
+		else:
+			GM.tas.clear_rng_seed()
+	_refresh()
 
 
 ## 存档槽 0-9 / 回读槽 0-9。
@@ -465,9 +492,11 @@ func _apply_locale() -> void:
 	if _auto_button != null:
 		_auto_button.text = Locale.tr_key(&"tas.auto_play")
 		_auto_button.add_theme_font_override("font", font)
-	if _rng_button != null:
-		_rng_button.text = Locale.tr_key(&"tas.rng")
-		_rng_button.add_theme_font_override("font", font)
+	if _rng_apply != null:
+		_rng_apply.text = Locale.tr_key(&"tas.rng_apply")
+		_rng_apply.add_theme_font_override("font", font)
+	if _rng_edit != null:
+		_rng_edit.placeholder_text = Locale.tr_key(&"tas.rng_placeholder")
 	if _name_edit != null:
 		_name_edit.placeholder_text = Locale.tr_key(&"tas.name_placeholder")
 	if _export_button != null:
@@ -513,8 +542,9 @@ func _refresh() -> void:
 	_clear_button.disabled = tas.manual_keys.is_empty()
 	if _auto_button != null:
 		_auto_button.set_pressed_no_signal(tas.auto_play)
-	if _rng_button != null:
-		_rng_button.set_pressed_no_signal(tas.rng_enabled)
+	if _rng_edit != null:
+		_rng_edit.text = str(GM.tas.rng_seed) if GM.tas.rng_seed_active else ""
+		_rng_edit.placeholder_text = Locale.tr_key(&"tas.rng_placeholder")
 	if _speed_label != null:
 		_speed_label.text = Locale.tr_key(&"tas.speed_display") % tas.speed
 

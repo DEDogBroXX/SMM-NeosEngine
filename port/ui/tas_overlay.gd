@@ -12,6 +12,7 @@ var _keys: Label
 var _actor: Label
 var _toast: Label
 var _toast_until_ms: int = 0
+var _corner: VBoxContainer
 
 
 func _ready() -> void:
@@ -20,34 +21,43 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var corner: VBoxContainer = VBoxContainer.new()
-	corner.position = Vector2(8.0, 8.0)
-	corner.add_theme_constant_override("separation", 2)
-	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(corner)
+	# 状态块不再挤在左上角 HUD 里，放到画面内并放大（触屏可读）。
+	_corner = VBoxContainer.new()
+	_corner.position = _status_block_pos()
+	_corner.add_theme_constant_override("separation", 4)
+	_corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_corner)
 	_status = _hud_label()
 	_keys = _hud_label()
 	_actor = _hud_label()
-	corner.add_child(_status)
-	corner.add_child(_keys)
-	corner.add_child(_actor)
+	_corner.add_child(_status)
+	_corner.add_child(_keys)
+	_corner.add_child(_actor)
 	_toast = _hud_label()
 	_toast.position = Vector2(8.0, 60.0)
 	root.add_child(_toast)
 	GM.tas.message.connect(_on_message)
 
 
+## 状态块位置：画面左侧偏下（约 10% 宽、36% 高处），随分辨率自适应。
+func _status_block_pos() -> Vector2:
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	return Vector2(vp.x * 0.10, vp.y * 0.36)
+
+
+## 马里奥状态大字标签（比普通 HUD 大一号，带描边保证亮暗背景都可读）。
 static func _hud_label() -> Label:
 	var label: Label = Label.new()
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.92))
-	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	label.add_theme_constant_override("outline_size", 4)
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.95))
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	label.add_theme_constant_override("outline_size", 6)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return label
 
 
 func _process(_delta: float) -> void:
+	_corner.position = _status_block_pos()
 	var tas: TasManager = GM.tas
 	var active: bool = tas.mode != TasManager.Mode.IDLE or tas.has_state(SLOT_KEY)
 	_status.visible = active

@@ -76,6 +76,8 @@ func _create() -> void:
 	GM.audio_stop_sound(A.snd_NSMBU_vine_up)
 	GM.audio_play_sound(A.snd_pausa, 0.0, false)
 	_has_native_panel = NativeUI.show_pause(resume_level, restart_level, leave_level)
+	# TAS 回放中打开暂停菜单：同步暂停回放，让菜单表现与普通暂停一致。
+	GM.tas.on_native_pause_opened()
 	if _has_native_panel:
 		return
 	if G.postnivel == 0.0:
@@ -131,6 +133,8 @@ func _destroy() -> void:
 
 # from objects/obj_menu_pausa/Other_10.gml
 func _user_0() -> void:
+	# 暂停菜单关闭：TAS 回放同步恢复。
+	GM.tas.on_native_pause_closed()
 	if rain != A.obj_lighting:
 		GM.instance_create(0.0, 0.0, rain)
 	GM.instance_activate_all()

@@ -440,7 +440,12 @@ func _close_settings() -> void:
 
 func _pause_action(action: Callable) -> void:
 	close_panels()
-	GM.run_at_next_tick(action)
+	if GM.auto_tick:
+		GM.run_at_next_tick(action)
+	else:
+		# 引擎处于暂停（TAS 逐帧/暂停态）：next-tick 队列不会被执行，
+		# 直接在输入信号上下文里调用，否则暂停菜单按钮会“点了没反应”。
+		action.call()
 
 func _close_library() -> void:
 	var from_editor: bool = G.editor.opened_from_editor == 1.0

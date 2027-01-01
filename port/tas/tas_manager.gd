@@ -19,11 +19,6 @@ const FILE_EXT: String = ".smtas"
 const SLOT_COUNT: int = 10
 const MIN_SPEED: float = 0.03125
 const MAX_SPEED: float = 8.0
-## RNG 随机输入的候选按键（与虚拟手柄一致）与每帧按下概率。
-const RNG_ROLL_NAMES: Array[String] = [
-	"key_left", "key_right", "key_up", "key_down", "key_jump", "key_run", "key_spin_jump",
-]
-const RNG_ROLL_CHANCES: Array[float] = [0.2, 0.2, 0.05, 0.2, 0.4, 0.6, 0.15]
 ## HUD/输入显示用：常用 legacy 键码到名称的映射。
 const KEY_NAMES: Dictionary = {
 	37: "←", 39: "→", 38: "↑", 40: "↓", 32: "A", 65: "B", 16: "RUN", 17: "CTRL", 27: "ESC",
@@ -49,10 +44,12 @@ var manual_active: bool = false
 var manual_keys: PackedInt32Array = PackedInt32Array()
 ## 自动播放：进入游玩关卡后自动从录像开头回放（TAS 面板开关）。
 var auto_play: bool = false
-## RNG 随机输入：手动输入模式下每帧随机生成按键；使用独立随机源，
-## 不消耗游戏内 RNG，保证录像确定性不受影响。
-var rng_enabled: bool = false
-var _input_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## RNG 种子控制：启用后每次进入游玩关卡重设游戏随机数种子，保证可复现。
+var rng_seed_active: bool = false
+var rng_seed: int = 0
+## 自动播放待命：已进入关卡但开场卡片（obj_mariostart）尚未播完，
+## 等卡片结束（马里奥进场动画+背景音乐完整）后再恢复快照并开始回放。
+var _auto_play_pending: bool = false
 var _auto_play_busy: bool = false
 var _manual_prev_auto_tick: bool = true
 
@@ -73,20 +70,40 @@ func before_tick() -> void:
 			router.tas_override_active = false
 		return
 	if manual_active:
-		if rng_enabled:
-			_roll_rng_keys()
 		router.tas_override_keys = manual_keys
 		router.tas_override_active = true
 
 
 func after_tick() -> void:
 	var router: InputRouter = GM.runtime._input
+	# 自动播放待命：开场卡片播完（obj_mariostart 销毁）后启动回放。
+	if _auto_play_pending and auto_play and mode == Mode.IDLE and not manual_active:
+		if not GM.instance_exists(A.obj_mariostart):
+			_begin_auto_playback()
 	if mode == Mode.PLAY:
 		playback_index += 1
 		if playback_index >= frames.size():
 			_finish_playback()
 	elif mode == Mode.RECORD:
 		frames.append(router.tas_capture_held())
+
+
+## 原生暂停菜单打开：回放中先暂停 TAS（引擎一并冻结），菜单语义与
+## 普通暂停一致；否则菜单开着游戏还在跑，菜单按钮也无法正常操作。
+func on_native_pause_opened() -> void:
+	if mode == Mode.PLAY:
+		mode = Mode.PLAY_PAUSE
+		GM.runtime._input.tas_override_active = false
+		GM.auto_tick = false
+		state_changed.emit()
+
+
+## 原生暂停菜单关闭（继续）：恢复回放。
+func on_native_pause_closed() -> void:
+	if mode == Mode.PLAY_PAUSE:
+		mode = Mode.PLAY
+		GM.auto_tick = _was_auto_tick
+		state_changed.emit()
 
 
 # ------------------------------------------------------------------
@@ -186,6 +203,8 @@ func set_auto_play(enabled: bool) -> void:
 	if auto_play == enabled:
 		return
 	auto_play = enabled
+	if not enabled:
+		_auto_play_pending = false
 	state_changed.emit()
 	if enabled:
 		_notify("自动播放已开启：进入关卡后自动回放")
@@ -195,45 +214,57 @@ func set_auto_play(enabled: bool) -> void:
 
 
 ## 刚进入游玩关卡（或开启开关时已在关卡内）自动开始回放。
+## 由房间切换钩子调用；离开关卡时负责复位回放状态。
 func maybe_auto_play() -> void:
-	if not auto_play or _auto_play_busy:
+	if GM.runtime.room != A.rm_guardabot_play:
+		# 离开游玩关卡：回放/暂停态直接复位，避免 TAS 接管状态泄漏到其它房间。
+		if mode == Mode.PLAY or mode == Mode.PLAY_PAUSE:
+			stop_all()
 		return
-	if mode != Mode.IDLE or manual_active:
+	# RNG 种子：每次进入游玩关卡重新播种，保证随机事件可复现。
+	if rng_seed_active:
+		GM.random_set_seed(rng_seed)
+	if not auto_play or _auto_play_busy or manual_active:
 		return
 	if frames.is_empty() or start_snapshot.is_empty():
 		return
-	if GM.runtime.room != A.rm_guardabot_play:
+	if mode != Mode.IDLE:
+		stop_all()
+	# 开场卡片（obj_mariostart：关卡名/作者卡 + 马里奥进场动画）还在播放时
+	# 不能立即恢复快照——快照会把它连同事物一起清掉，导致没有进场动画、
+	# 背景音乐也不会被正常拉起。等卡片自然播完再开始回放。
+	if GM.instance_exists(A.obj_mariostart):
+		_auto_play_pending = true
 		return
+	_begin_auto_playback()
+
+
+## 开场卡片播完后的实际回放启动。
+func _begin_auto_playback() -> void:
+	_auto_play_pending = false
 	_auto_play_busy = true
 	var err: String = start_playback(0, true)
 	_auto_play_busy = false
 	if err.is_empty():
-		_notify("自动播放开始（%d 帧）" % frames.size())
+		_notify(Locale.tr_key(&"tas.auto_play_start") % frames.size())
 
 
-## 开关 RNG 随机输入；关闭时清空随机生成的按键。
-func set_rng_enabled(enabled: bool) -> void:
-	if rng_enabled == enabled:
-		return
-	rng_enabled = enabled
-	if enabled:
-		_input_rng.randomize()
-		_roll_rng_keys()
-	else:
-		manual_keys = PackedInt32Array()
+## RNG 种子控制：设置种子并立即对游戏随机数源播种。
+## 种子只影响游戏内随机事件（GM.random/irandom），与回放按键无关。
+func set_rng_seed(seed_value: int) -> void:
+	rng_seed = maxi(seed_value, 0)
+	rng_seed_active = true
+	GM.random_set_seed(rng_seed)
 	state_changed.emit()
-	_notify("RNG 随机输入已开启：每帧随机生成按键" if enabled else "RNG 随机输入已关闭")
+	_notify(Locale.tr_key(&"tas.rng_applied") % rng_seed)
 
 
-## 按虚拟手柄的按键配置随机生成本帧按键（独立随机源，不碰游戏 RNG）。
-func _roll_rng_keys() -> void:
-	var keys: PackedInt32Array = PackedInt32Array()
-	for i: int in RNG_ROLL_NAMES.size():
-		var vk: int = int(G.config.get(RNG_ROLL_NAMES[i]))
-		if vk > 0 and _input_rng.randf() < RNG_ROLL_CHANCES[i]:
-			keys.append(vk)
-	keys.sort()
-	manual_keys = keys
+## 关闭种子控制（恢复随机播种）。
+func clear_rng_seed() -> void:
+	rng_seed_active = false
+	GM.randomise()
+	state_changed.emit()
+	_notify(Locale.tr_key(&"tas.rng_cleared"))
 
 
 # ------------------------------------------------------------------
@@ -289,6 +320,8 @@ func start_playback(from_frame: int, restore_start: bool) -> String:
 		last_error = "录像缺少起始快照，无法回放"
 		_notify(last_error)
 		return last_error
+	# 显式回放取消待命状态（避免回放结束后待命钩子再次触发）。
+	_auto_play_pending = false
 	if restore_start:
 		var snap_room: int = int(start_snapshot.get("runtime", {}).get("room", -1))
 		if snap_room != GM.runtime.room and not level_hint.is_empty():
@@ -348,6 +381,7 @@ func step_frame() -> void:
 
 
 func stop_all() -> void:
+	_auto_play_pending = false
 	var was_manual: bool = manual_active
 	manual_active = false
 	_set_mode(Mode.IDLE)
