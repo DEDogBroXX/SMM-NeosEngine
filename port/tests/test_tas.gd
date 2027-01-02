@@ -235,6 +235,9 @@ func _auto_manual_pass() -> void:
 	GM.room_goto(A.rm_guardabot_play)
 	GM.tick()
 	ok(GM.instance_exists(A.obj_mariostart), "进关出现开场演出")
+	var start_inst: GMObject = GM.instance_find(A.obj_mariostart, 0)
+	ok(start_inst != null and start_inst.alarm[1] >= 100.0,
+		"自动手柄开启时开场演出时长保持原样（未被压缩跳过）")
 	ok(not GM.tas.manual_active, "开场演出期间 TAS 虚拟手柄不弹出")
 	for inst: GMObject in GM.with_list(A.obj_mariostart):
 		inst.instance_destroy()
