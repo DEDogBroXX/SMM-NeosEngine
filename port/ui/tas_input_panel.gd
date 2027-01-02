@@ -30,6 +30,7 @@ var _run_button: Button
 var _clear_button: Button
 var _import_button: Button
 var _auto_button: Button
+var _auto_manual_button: Button
 var _rng_edit: LineEdit
 var _rng_apply: Button
 var _speed_label: Label
@@ -87,6 +88,7 @@ func _build_window() -> void:
 	_build_action_row(_body)
 	_build_state_row(_body)
 	_build_auto_row(_body)
+	_build_auto_manual_row(_body)
 	_build_slot_rows(_body)
 	_build_mode_row(_body)
 	_build_speed_row(_body)
@@ -214,6 +216,19 @@ func _build_auto_row(parent: Control) -> void:
 	_rng_apply.name = "TasRngApply"
 	_rng_apply.pressed.connect(_on_rng_apply)
 	seed_row.add_child(_rng_apply)
+
+
+## 进关自动手柄开关行：进入游玩关卡第一时间启用 TAS 虚拟手柄。
+func _build_auto_manual_row(parent: Control) -> void:
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "TasAutoManualRow"
+	row.add_theme_constant_override("separation", 6)
+	parent.add_child(row)
+	_auto_manual_button = _make_button("", Vector2(0.0, 42.0), true)
+	_auto_manual_button.name = "TasAutoManual"
+	_auto_manual_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_auto_manual_button.toggled.connect(func(on: bool) -> void: GM.tas.set_auto_manual(on))
+	row.add_child(_auto_manual_button)
 
 
 ## 应用 RNG 种子：输入为空时清除种子（恢复随机）。
@@ -492,6 +507,9 @@ func _apply_locale() -> void:
 	if _auto_button != null:
 		_auto_button.text = Locale.tr_key(&"tas.auto_play")
 		_auto_button.add_theme_font_override("font", font)
+	if _auto_manual_button != null:
+		_auto_manual_button.text = Locale.tr_key(&"tas.auto_manual")
+		_auto_manual_button.add_theme_font_override("font", font)
 	if _rng_apply != null:
 		_rng_apply.text = Locale.tr_key(&"tas.rng_apply")
 		_rng_apply.add_theme_font_override("font", font)
@@ -542,6 +560,8 @@ func _refresh() -> void:
 	_clear_button.disabled = tas.manual_keys.is_empty()
 	if _auto_button != null:
 		_auto_button.set_pressed_no_signal(tas.auto_play)
+	if _auto_manual_button != null:
+		_auto_manual_button.set_pressed_no_signal(tas.auto_manual)
 	if _rng_edit != null:
 		_rng_edit.text = str(GM.tas.rng_seed) if GM.tas.rng_seed_active else ""
 		_rng_edit.placeholder_text = Locale.tr_key(&"tas.rng_placeholder")

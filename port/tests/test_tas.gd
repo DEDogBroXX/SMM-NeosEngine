@@ -212,6 +212,32 @@ func _auto_play_pass() -> void:
 	ok(not GM.tas.auto_play, "自动播放已关闭")
 
 
+## 进关自动手柄：开关开启后进入游玩关卡第一时间接管输入（录制+暂停待步进）。
+func _auto_manual_pass() -> void:
+	GM.tas.stop_all()
+	GM.auto_tick = false
+	GM.room_goto(A.rm_logo)
+	GM.tick()
+	ok(GM.runtime.room == A.rm_logo, "自动手柄测试：已离开游玩关卡")
+	GM.tas.set_auto_manual(true)
+	ok(GM.tas.auto_manual, "进关自动手柄已开启")
+	ok(not GM.tas.manual_active, "不在关卡内不会误触发手动输入")
+	GM.room_goto(A.rm_guardabot_play)
+	GM.tick()
+	ok(GM.tas.manual_active, "进入关卡第一时间开启 TAS 虚拟手柄")
+	ok(GM.tas.mode == TasManager.Mode.RECORD, "自动手柄同步开始录制")
+	ok(not GM.auto_tick, "引擎暂停等待逐帧步进")
+	# 手动输入优先：同时开启自动播放时不会被回放抢走。
+	GM.tas.set_auto_play(true)
+	ok(GM.tas.mode == TasManager.Mode.RECORD and GM.tas.manual_active,
+		"自动播放与自动手柄并存时手柄优先")
+	GM.tas.set_auto_play(false)
+	GM.tas.set_auto_manual(false)
+	ok(not GM.tas.auto_manual, "进关自动手柄已关闭")
+	GM.tas.stop_manual_input()
+	ok(not GM.tas.manual_active and GM.tas.mode == TasManager.Mode.IDLE, "手动输入已结束")
+
+
 ## 回档黑屏回归：读档恢复时必须同步重建绘制状态，不再黑屏等下一次 tick。
 func _restore_draw_pass() -> void:
 	_load_level()
@@ -313,6 +339,7 @@ func _ready() -> void:
 
 	_rng_input_pass()
 	_auto_play_pass()
+	_auto_manual_pass()
 	_restore_draw_pass()
 
 	# 清理测试文件。

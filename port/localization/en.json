@@ -506,6 +506,7 @@
     "tas.rng_placeholder": "RNG seed (empty = random)",
     "tas.rng_apply": "Apply seed",
     "tas.auto_play": "Auto-play",
+    "tas.auto_manual": "Auto-handle on level",
     "tas.rng": "RNG random",
     "tas.actor_status": "Action:%s Speed:%.1f VSpeed:%.1f Pos:(%.0f, %.0f)",
     "tas.actor_none": "TAS status: no tracked actor",

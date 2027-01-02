@@ -506,6 +506,7 @@
     "tas.rng_placeholder": "RNG 种子（清空=随机）",
     "tas.rng_apply": "应用种子",
     "tas.auto_play": "自动播放",
+    "tas.auto_manual": "进关自动手柄",
     "tas.rng": "RNG 随机",
     "tas.actor_status": "动作:%s 速度:%.1f 垂直:%.1f 坐标:(%.0f, %.0f)",
     "tas.actor_none": "TAS 状态：暂无跟踪对象",

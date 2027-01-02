@@ -506,6 +506,7 @@
     "tas.rng_placeholder": "Semilla RNG (vacío = aleatorio)",
     "tas.rng_apply": "Aplicar semilla",
     "tas.auto_play": "Reproducción automática",
+    "tas.auto_manual": "Mando automático al entrar",
     "tas.rng": "RNG aleatorio",
     "tas.actor_status": "Acción:%s Vel:%.1f VVel:%.1f Pos:(%.0f, %.0f)",
     "tas.actor_none": "Estado TAS: sin actor seguido",
