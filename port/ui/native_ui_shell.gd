@@ -503,8 +503,10 @@ func _physics_process(_delta: float) -> void:
 	if _tas_input != null and (GM.room != _tas_input_room or not GM.tas.manual_active):
 		close_tas_input()
 	# 进关自动手柄：自动模式下浮窗随会话自动出现（含重进关卡、开关开启时已在关卡内）。
+	# 开场演出（obj_mariostart 关卡名卡片）期间不弹出，演出播完、游戏真正开始后再接管。
 	if GM.tas.auto_manual and not _auto_manual_muted and GM.room == A.rm_guardabot_play \
-			and _tas_input == null and GM.tas.can_record():
+			and _tas_input == null and GM.tas.can_record() \
+			and not GM.instance_exists(A.obj_mariostart):
 		show_tas_input()
 	if (_panel != null or _settings != null) and GM.room != _opened_in_room:
 		var keep_mp: bool = _panel != null and _panel.get_script() != null and (

@@ -265,9 +265,9 @@ func maybe_auto_play() -> void:
 	# RNG 种子：每次进入游玩关卡重新播种，保证随机事件可复现。
 	if rng_seed_active:
 		GM.random_set_seed(rng_seed)
-	# 进关自动手柄：第一时间开启手动输入（优先于自动播放，
-	# manual_active 会自然拦住下方自动播放路径）。
-	if auto_manual and not manual_active:
+	# 进关自动手柄：等开场演出（obj_mariostart）播完再接管，与浮窗弹出时机一致；
+	# 无演出（如重试本关）时立即开启。优先于自动播放，manual_active 会拦住下方回放路径。
+	if auto_manual and not manual_active and not GM.instance_exists(A.obj_mariostart):
 		start_manual_input()
 	if not auto_play or _auto_play_busy or manual_active:
 		return

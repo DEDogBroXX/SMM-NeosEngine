@@ -230,9 +230,18 @@ func _auto_manual_pass() -> void:
 		var cfg_err: Error = cfg.load("user://settings.cfg")
 		ok(cfg_err == OK and bool(cfg.get_value("settings", "tas_auto_manual", false)),
 			"进关自动手柄开关已写入持久设置")
+	# 模拟从关卡机器人选关进入：每次选关都会复位标志并重演开场演出。
+	G.mariostart = 0.0
 	GM.room_goto(A.rm_guardabot_play)
 	GM.tick()
-	ok(GM.tas.manual_active, "进入关卡第一时间开启 TAS 虚拟手柄")
+	ok(GM.instance_exists(A.obj_mariostart), "进关出现开场演出")
+	ok(not GM.tas.manual_active, "开场演出期间 TAS 虚拟手柄不弹出")
+	for inst: GMObject in GM.with_list(A.obj_mariostart):
+		inst.instance_destroy()
+	GM.tick()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(GM.tas.manual_active, "演出结束后第一时间开启 TAS 虚拟手柄")
 	ok(GM.tas.mode == TasManager.Mode.RECORD, "自动手柄同步开始录制")
 	ok(not GM.auto_tick, "引擎暂停等待逐帧步进")
 	await get_tree().physics_frame
@@ -253,9 +262,16 @@ func _auto_manual_pass() -> void:
 	await get_tree().physics_frame
 	ok(GM.tas.auto_manual, "离开关卡后进关自动手柄开关保持开启")
 	ok(not NativeUI.has_tas_input(), "离开关卡后浮窗保持隐藏")
+	G.mariostart = 0.0
 	GM.room_goto(A.rm_guardabot_play)
 	GM.tick()
-	ok(GM.tas.manual_active, "重新进入关卡再次第一时间接管输入")
+	ok(not GM.tas.manual_active, "重新进入关卡演出期间不弹出")
+	for inst: GMObject in GM.with_list(A.obj_mariostart):
+		inst.instance_destroy()
+	GM.tick()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(GM.tas.manual_active, "重新进入关卡演出结束后再次第一时间接管输入")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	ok(NativeUI.has_tas_input(), "重新进入关卡浮窗再次自动弹出")
