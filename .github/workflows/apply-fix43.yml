@@ -1,0 +1,134 @@
+name: Apply fix43 and build Android APK
+
+on:
+  push:
+    paths:
+      - patch43.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract patch into repository
+        run: |
+          unzip -o patch43.zip
+          rm -f patch43.zip .github/workflows/apply-fix43.yml
+          # 删除黄色 TAS 工具面板与主菜单 TAS 卡片资源
+          rm -f port/ui/tas_panel.gd port/ui/tas_panel.gd.uid
+          rm -f port/ui/assets/main_menu/btn_tas*.svg port/ui/assets/main_menu/btn_tas*.svg.import port/ui/assets/main_menu/btn_tas*.svg.uid
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "TAS: goto-frame, custom frame advance/speed, snapshot-aligned playback, remove legacy TAS panels; bump fix43"
+            git push
+          fi
+
+  build:
+    needs: apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+
+      - name: Create debug keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Install Godot and export templates
+        run: |
+          mkdir -p ~/godot-download
+          cd ~/godot-download
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz
+          cp -r templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          godot --version
+
+      - name: Configure Godot editor settings (SDK paths)
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_SDK_ROOT}"
+          EOF
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+
+      - name: Import project
+        run: godot --headless --path port --import --quit
+
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/port/android/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: smmne
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: smmne123456
+        run: |
+          test -f port/android/release.keystore
+          sed -i "s|^keystore/release=.*|keystore/release=\"$GITHUB_WORKSPACE/port/android/release.keystore\"|" port/export_presets.cfg
+          grep -n "^keystore/" port/export_presets.cfg
+          godot --headless --path port --export-release "Android" "$GITHUB_WORKSPACE/SMM-NeosEngine.apk"
+
+      - name: Verify APK
+        run: |
+          ls -la SMM-NeosEngine.apk
+          unzip -l SMM-NeosEngine.apk | grep -E "libarm64|assets" | head -5
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMM-NeosEngine-apk
+          path: SMM-NeosEngine.apk
+
+      - name: Release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="fix43: 回到指定帧 + 自定义逐帧/变速 + 快照对齐回放；清理旧面板（versionCode 43）"
+          NOTES="1) 新增「回到该帧」：输入帧号即跳转；回放不丢帧（恢复起始快照并快进对齐后继续回放），录制会丢弃其后帧并从该帧续录。2) 新增「开始逐帧」：输入 N 帧一次批量推进（逐帧录制与回放均可用），保留 +1/+10。3) 新增「开始变速」：输入倍速，录制连续运行与回放观看均生效，会话结束自动复位 1x。4) 删除快捷存档/回档、录制/播放/暂停/逐帧/停止、减速/1x/加速、时间轴编辑等圈出功能，只保留 0-9 存档/回档槽位；删除黄色 TAS 工具面板，点开 TAS 工具直接打开虚拟手柄。5) 回放改为起始快照+按键注入，进关自动播放与录制逐帧对齐。6) 应用名 SMM:NE fix43、versionCode 43、版本名 0.1.0-fix43。"
+          if gh release view "fix43" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "fix43" SMM-NeosEngine.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "fix43" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
+            echo "Release fix43 已存在，APK 与说明已覆盖更新"
+          else
+            gh release create "fix43" SMM-NeosEngine.apk --repo "$GITHUB_REPOSITORY" \
+              --title "$TITLE" --notes "$NOTES"
+          fi
