@@ -164,6 +164,14 @@ func show_tas() -> bool:
 	return true
 
 
+## 主菜单等入口的 TAS 工具：先收起当前面板（关卡库/编辑器覆盖层等），再打开工具面板。
+func open_tas_tools() -> bool:
+	if not _panels_enabled():
+		return false
+	close_panels()
+	return show_tas()
+
+
 ## TAS 输入（虚拟手柄）浮窗：开启手动注入并逐帧录制；非模态，可拖动。
 func show_tas_input() -> bool:
 	if _tas_input != null:

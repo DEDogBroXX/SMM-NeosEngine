@@ -364,6 +364,7 @@
     "main_menu.guest_name": "Convidado",
     "main_menu.help_body": "Mova-se com as setas ou WASD. As teclas de pulo, giro e corrida podem ser mudadas nas Configurações. Abra o Coursebot para ver fases locais ou Criar para iniciar o editor.",
     "main_menu.help_title": "Controles e ajuda",
+    "main_menu.tas": "Ferramentas TAS",
     "mp.char.luigi": "Luigi",
     "mp.char.mario": "Mario",
     "mp.char.toad": "Toad",

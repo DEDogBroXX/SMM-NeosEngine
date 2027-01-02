@@ -364,6 +364,7 @@
     "main_menu.guest_name": "Invitado",
     "main_menu.help_body": "Muévete con las flechas o WASD. Las teclas de salto, giro y carrera se cambian en Ajustes. Abre Guardabot para ver niveles locales o Crear para iniciar el editor.",
     "main_menu.help_title": "Controles y ayuda",
+    "main_menu.tas": "Herramientas TAS",
     "mp.char.luigi": "Luigi",
     "mp.char.mario": "Mario",
     "mp.char.toad": "Toad",

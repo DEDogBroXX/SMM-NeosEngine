@@ -9,6 +9,8 @@ const EDITOR_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_editor.svg"
 const EDITOR_PRESSED_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_editor_pressed.svg")
 const COURSEBOT_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_coursebot.svg")
 const COURSEBOT_PRESSED_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_coursebot_pressed.svg")
+const TAS_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_tas.svg")
+const TAS_PRESSED_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_tas_pressed.svg")
 const ONLINE_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_online.svg")
 const ONLINE_PRESSED_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_online_pressed.svg")
 const ENDLESS_TEX: Texture2D = preload("res://ui/assets/main_menu/btn_endless.svg")
@@ -25,6 +27,7 @@ var _title_banner: TextureRect
 var _close_button: HdSvgButton
 var _editor_card: HdModeCardButton
 var _coursebot_card: HdModeCardButton
+var _tas_card: HdModeCardButton
 var _online_card: HdModeCardButton
 var _endless_card: HdModeCardButton
 var _settings_mini: HdSvgButton
@@ -128,6 +131,9 @@ func _build_ui() -> void:
 	_coursebot_card = _make_card("CoursebotCard", COURSEBOT_TEX, COURSEBOT_PRESSED_TEX, _on_coursebot_pressed)
 	_coursebot_card.disabled = GM.room == A.rm_guardabot
 	_drawer_box.add_child(_coursebot_card)
+
+	_tas_card = _make_card("TasCard", TAS_TEX, TAS_PRESSED_TEX, _on_tas_pressed)
+	_drawer_box.add_child(_tas_card)
 
 	_online_card = _make_card("OnlineCard", ONLINE_TEX, ONLINE_PRESSED_TEX, _on_online_pressed)
 	_drawer_box.add_child(_online_card)
@@ -233,6 +239,7 @@ func _refresh_localization() -> void:
 	_title_banner.texture = HdLocaleAssets.texture("main_menu", "title")
 	_editor_card.caption = str(Locale.by_legacy_id(12))
 	_coursebot_card.caption = str(Locale.by_legacy_id(15))
+	_tas_card.caption = str(Locale.tr_key(&"main_menu.tas"))
 	_online_card.caption = str(Locale.by_legacy_id(14))
 	_online_card.badge = ""
 	_endless_card.caption = str(Locale.by_legacy_id(13))
@@ -270,7 +277,7 @@ func _layout_drawer() -> void:
 
 	var card_w: float = drawer_w - pad_x * 2.0
 	var card_h: float = card_w * (93.0 / 486.0)
-	for card: HdModeCardButton in [_editor_card, _coursebot_card, _online_card, _endless_card]:
+	for card: HdModeCardButton in [_editor_card, _coursebot_card, _tas_card, _online_card, _endless_card]:
 		card.custom_minimum_size = Vector2(card_w, card_h)
 
 	_mini_row.add_theme_constant_override("separation", int(round(18.0 * s)))
@@ -313,6 +320,12 @@ func _on_coursebot_pressed() -> void:
 	if from_editor:
 		G.editor.opened_from_editor = 1.0
 	HdNavigation.go_to_room(A.rm_guardabot)
+
+
+func _on_tas_pressed() -> void:
+	# 主菜单里的 TAS 工具入口：收起菜单后直接打开 TAS 工具面板（录制/回放/逐帧等）。
+	_dismiss()
+	NativeUI.open_tas_tools()
 
 
 func _on_settings_pressed() -> void:
