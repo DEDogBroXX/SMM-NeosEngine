@@ -1,0 +1,133 @@
+name: Apply fix39 and build Android APK
+
+on:
+  push:
+    paths:
+      - patch39.zip
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract patch into repository
+        run: |
+          unzip -o patch39.zip
+          rm -f patch39.zip .github/workflows/apply-fix39.yml
+          # 移除主菜单 TAS 卡片资源（fix39 撤销该入口）
+          rm -f port/ui/assets/main_menu/btn_tas*.svg port/ui/assets/main_menu/btn_tas*.svg.import port/ui/assets/main_menu/btn_tas*.svg.uid
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+          else
+            git commit -m "TAS: skip intro card with auto-handle, drop main-menu TAS card, bump version to fix39"
+            git push
+          fi
+
+  build:
+    needs: apply
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.1.0"
+
+      - name: Create debug keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore \
+            -storepass android -alias androiddebugkey -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Install Godot and export templates
+        run: |
+          mkdir -p ~/godot-download
+          cd ~/godot-download
+          curl -sSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          sudo mv "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          curl -sSL -o templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz
+          cp -r templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          godot --version
+
+      - name: Configure Godot editor settings (SDK paths)
+        run: |
+          mkdir -p ~/.config/godot
+          cat > ~/.config/godot/editor_settings-4.7.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_SDK_ROOT}"
+          EOF
+          cp ~/.config/godot/editor_settings-4.7.tres ~/.config/godot/editor_settings-4.tres
+
+      - name: Import project
+        run: godot --headless --path port --import --quit
+
+      - name: Export Android APK
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_PATH: ${{ github.workspace }}/port/android/release.keystore
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: smmne
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: smmne123456
+        run: |
+          test -f port/android/release.keystore
+          sed -i "s|^keystore/release=.*|keystore/release=\"$GITHUB_WORKSPACE/port/android/release.keystore\"|" port/export_presets.cfg
+          grep -n "^keystore/" port/export_presets.cfg
+          godot --headless --path port --export-release "Android" "$GITHUB_WORKSPACE/SMM-NeosEngine.apk"
+
+      - name: Verify APK
+        run: |
+          ls -la SMM-NeosEngine.apk
+          unzip -l SMM-NeosEngine.apk | grep -E "libarm64|assets" | head -5
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SMM-NeosEngine-apk
+          path: SMM-NeosEngine.apk
+
+      - name: Release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TITLE="fix39: 进关跳过开场演出+手柄第一时间弹出；移除主菜单TAS卡片；版本号 fix39"
+          NOTES="1) 「进关自动手柄」开启时，进入关卡跳过 200/260 帧的开场关卡名演出（obj_mariostart），下一帧直接开始游戏，TAS 虚拟手柄在进关第一物理帧弹出、立即接管。2) 按用户要求移除主菜单「TAS 工具」卡片，主菜单恢复原版。3) 应用更名 SMM:NE fix39、versionCode 39、版本名 0.1.0-fix39：旧包全部是 versionCode 3，此版本可正常覆盖安装且在桌面一眼可辨。"
+          if gh release view "fix39" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload "fix39" SMM-NeosEngine.apk --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "fix39" --repo "$GITHUB_REPOSITORY" --title "$TITLE" --notes "$NOTES"
+            echo "Release fix39 已存在，APK 与说明已覆盖更新"
+          else
+            gh release create "fix39" SMM-NeosEngine.apk --repo "$GITHUB_REPOSITORY" \
+              --title "$TITLE" --notes "$NOTES"
+          fi
