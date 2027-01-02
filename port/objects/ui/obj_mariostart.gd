@@ -15,7 +15,11 @@ func _create() -> void:
 	texto = ""
 	c_color = GM.make_colour_rgb(89.0, 15.0, 16.0)
 	alarm[0] = 30.0
-	if G.postnivel == 0.0:
+	# TAS「进关自动手柄」开启时跳过开场演出：下一帧直接开始游戏，
+	# 手柄在进关第一物理帧弹出，无需等待 200/260 帧的关卡名卡片。
+	if GM.tas != null and GM.tas.auto_manual:
+		alarm[1] = 1.0
+	elif G.postnivel == 0.0:
 		alarm[1] = 200.0
 	else:
 		alarm[1] = 260.0
