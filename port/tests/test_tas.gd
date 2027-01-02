@@ -222,6 +222,14 @@ func _auto_manual_pass() -> void:
 	GM.tas.set_auto_manual(true)
 	ok(GM.tas.auto_manual, "进关自动手柄已开启")
 	ok(not GM.tas.manual_active, "不在关卡内不会误触发手动输入")
+	# 开关写进持久设置：重启游戏后仍保持开启。
+	var persistent: GMObject = GM.instance_find(A.obj_persistent, 0)
+	ok(persistent != null, "自动手柄测试：常驻对象存在")
+	if persistent != null:
+		var cfg: ConfigFile = ConfigFile.new()
+		var cfg_err: Error = cfg.load("user://settings.cfg")
+		ok(cfg_err == OK and bool(cfg.get_value("settings", "tas_auto_manual", false)),
+			"进关自动手柄开关已写入持久设置")
 	GM.room_goto(A.rm_guardabot_play)
 	GM.tick()
 	ok(GM.tas.manual_active, "进入关卡第一时间开启 TAS 虚拟手柄")
@@ -230,6 +238,27 @@ func _auto_manual_pass() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	ok(NativeUI.has_tas_input(), "自动模式下虚拟手柄浮窗自动出现")
+	# 用户在本关内主动关掉浮窗（退出输入/返回键）：只隐藏本关浮窗，
+	# 不能把「进关自动手柄」开关带关（否则退出重进关卡就不会自动接管了）。
+	NativeUI.close_tas_input(true)
+	ok(GM.tas.auto_manual, "用户关窗不会关闭进关自动手柄开关")
+	ok(not GM.tas.manual_active, "用户关窗结束手动输入")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(not NativeUI.has_tas_input(), "本关内关窗后不会立刻弹回")
+	# 退出关卡再重新进入：开关仍为开启，浮窗必须再次自动弹出并接管输入。
+	GM.room_goto(A.rm_logo)
+	GM.tick()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(GM.tas.auto_manual, "离开关卡后进关自动手柄开关保持开启")
+	ok(not NativeUI.has_tas_input(), "离开关卡后浮窗保持隐藏")
+	GM.room_goto(A.rm_guardabot_play)
+	GM.tick()
+	ok(GM.tas.manual_active, "重新进入关卡再次第一时间接管输入")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(NativeUI.has_tas_input(), "重新进入关卡浮窗再次自动弹出")
 	# 手动输入优先：同时开启自动播放时不会被回放抢走。
 	GM.tas.set_auto_play(true)
 	ok(GM.tas.mode == TasManager.Mode.RECORD and GM.tas.manual_active,

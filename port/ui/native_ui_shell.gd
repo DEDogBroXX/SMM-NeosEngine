@@ -33,6 +33,11 @@ var _panel: NativePanel
 var _settings: NativeSettingsPanel
 var _tas_input: TasInputPanel
 var _tas_input_room: int = -1
+## 自动模式下用户在本关内手动关掉了浮窗：本关内不再自动弹回（只压制显示，
+## 不关闭「进关自动手柄」开关；重新进入关卡时自动复位并重新接管）。
+var _auto_manual_muted: bool = false
+## 上一帧所在房间：用于检测“重新进入关卡”，复位上面的压制标记。
+var _auto_manual_last_room: int = -1
 var _opened_in_room: int = -1
 var _pressed_entity: GMObject
 var _inspection_press_position: Vector2
@@ -168,6 +173,7 @@ func show_tas_input() -> bool:
 		if not err.is_empty():
 			return false
 	_tas_input_room = GM.room
+	_auto_manual_muted = false
 	_tas_input = TAS_INPUT.new() as TasInputPanel
 	_tas_input.name = "TasInputPanel"
 	_tas_input.closed.connect(func() -> void: close_tas_input(true))
@@ -185,10 +191,11 @@ func close_tas_input(user_closed: bool = false) -> void:
 	_tas_input = null
 	_tas_input_room = -1
 	GM.tas.stop_manual_input()
-	# 自动模式下用户主动关窗视为退出自动接管，避免下一帧又被自动拉起；
-	# 换房/输入结束等内部关窗不动开关，重进关卡时会自动重新接管。
+	# 自动模式下用户主动关窗：只在本关内压制自动弹出，绝不关闭「进关自动手柄」开关。
+	# 开关保持开启，退出/重进关卡（换房）时压制自动复位，浮窗会再次自动拉起接管。
 	if user_closed and GM.tas.auto_manual:
-		GM.tas.set_auto_manual(false)
+		_auto_manual_muted = true
+		GM.tas.notify("已隐藏本关自动手柄，重进关卡会再次自动开启")
 	_update_touch()
 
 
@@ -479,10 +486,17 @@ func _load_level(filename: String, editing: bool, directory: String = "") -> voi
 
 func _physics_process(_delta: float) -> void:
 	hd_ui.sync_room(GM.room, _room_overlays_enabled())
+	# 换房检测：重新进入游玩关卡时复位“本关内手动关窗”的压制，
+	# 保证退出再进 / 重新进入关卡时浮窗再次自动拉起。
+	if GM.room != _auto_manual_last_room:
+		_auto_manual_last_room = GM.room
+		if GM.room == A.rm_guardabot_play:
+			_auto_manual_muted = false
 	if _tas_input != null and (GM.room != _tas_input_room or not GM.tas.manual_active):
 		close_tas_input()
 	# 进关自动手柄：自动模式下浮窗随会话自动出现（含重进关卡、开关开启时已在关卡内）。
-	if GM.tas.auto_manual and GM.room == A.rm_guardabot_play and _tas_input == null and GM.tas.can_record():
+	if GM.tas.auto_manual and not _auto_manual_muted and GM.room == A.rm_guardabot_play \
+			and _tas_input == null and GM.tas.can_record():
 		show_tas_input()
 	if (_panel != null or _settings != null) and GM.room != _opened_in_room:
 		var keep_mp: bool = _panel != null and _panel.get_script() != null and (

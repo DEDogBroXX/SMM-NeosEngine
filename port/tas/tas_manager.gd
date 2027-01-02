@@ -237,6 +237,21 @@ func set_auto_manual(enabled: bool) -> void:
 			start_manual_input()
 	else:
 		_notify("进关自动手柄已关闭")
+	_persist_auto_manual()
+
+
+## 启动读档时恢复「进关自动手柄」开关（不提示、不立刻接管，等进关卡时生效）。
+func restore_auto_manual(enabled: bool) -> void:
+	if auto_manual != enabled:
+		auto_manual = enabled
+		state_changed.emit()
+
+
+## 把开关状态写入持久设置，重启游戏后仍然记住。
+func _persist_auto_manual() -> void:
+	var persistent: GMObject = GM.instance_find(A.obj_persistent, 0)
+	if persistent != null:
+		persistent.call("save_settings")
 
 
 ## 刚进入游玩关卡（或开启开关时已在关卡内）自动开始回放。
@@ -462,6 +477,11 @@ func _set_mode(new_mode: int) -> void:
 
 func _notify(text: String) -> void:
 	message.emit(text)
+
+
+## 对外提示：供界面层复用同一套 TAS 提示通道。
+func notify(text: String) -> void:
+	_notify(text)
 
 
 # ------------------------------------------------------------------

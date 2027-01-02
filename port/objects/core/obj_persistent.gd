@@ -747,6 +747,7 @@ func save_settings() -> void:
 	config.set_value("settings", "name_user", G.name_user)
 	config.set_value("settings", "my1", GM.string(G.config.legacy_profile_author()))
 	config.set_value("settings", "course_world_url", G.config.course_world_url)
+	config.set_value("settings", "tas_auto_manual", GM.tas.auto_manual)
 	var error: Error = config.save(SETTINGS_PATH)
 	if error != OK:
 		push_warning("无法保存设置：%s（错误 %d）" % [SETTINGS_PATH, error])
@@ -782,6 +783,7 @@ func _load_settings() -> void:
 	value = config.get_value("settings", "course_world_url", GameConfig.DEFAULT_COURSE_WORLD_URL)
 	if value is String:
 		G.config.course_world_url = value
+	GM.tas.restore_auto_manual(bool(config.get_value("settings", "tas_auto_manual", false)))
 	GM.audio_master_gain(G.audiomaster)
 
 
