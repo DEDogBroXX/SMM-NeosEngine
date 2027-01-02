@@ -5,8 +5,8 @@ extends RefCounted
 ##
 ## 帧语义：frames[i] 保存第 i 个 tick 期间处于按下状态的 legacy 虚拟键码集合。
 ## 录制从 GM.tick 之后采样（该 tick 真正生效的输入）；回放在 tick 之前注入。
-## 开始录制时会同时捕获一份完整快照，因此导出的 TAS 文件可以在任意
-## SMM:NE 会话中导入并从头复放（运行时是确定性的）。
+## 回放是纯按键模式：只把录像按键注入当前会话，不恢复任何快照/状态，
+## 回放结束后引擎与输入都保持当前会话原样（不卡住、不污染输入路由）。
 
 signal state_changed
 signal message(text: String)
@@ -44,12 +44,18 @@ var manual_active: bool = false
 var manual_keys: PackedInt32Array = PackedInt32Array()
 ## 自动播放：进入游玩关卡后自动从录像开头回放（TAS 面板开关）。
 var auto_play: bool = false
+## 进关自动手柄：进入游玩关卡第一时间开启 TAS 虚拟手柄（手动输入+录制），
+## 抢在自动播放之前，保证从第 0 帧就能逐帧接管。
+var auto_manual: bool = false
 ## RNG 种子控制：启用后每次进入游玩关卡重设游戏随机数种子，保证可复现。
 var rng_seed_active: bool = false
 var rng_seed: int = 0
-## 自动播放待命：已进入关卡但开场卡片（obj_mariostart）尚未播完，
-## 等卡片结束（马里奥进场动画+背景音乐完整）后再恢复快照并开始回放。
-var _auto_play_pending: bool = false
+## 录制/导入时所在的房间号：纯按键回放用它判断能否直接注入。
+var room_hint: int = -1
+## 回放待命：已请求回放但开场卡片（obj_mariostart）尚未播完，
+## 等卡片结束后再开始注入按键（与录制起点对齐，马里奥进场动画+背景音乐完整）。
+var _pending_playback_frame: int = -1
+var _pending_playback_auto: bool = false
 var _auto_play_busy: bool = false
 var _manual_prev_auto_tick: bool = true
 
@@ -76,14 +82,17 @@ func before_tick() -> void:
 
 func after_tick() -> void:
 	var router: InputRouter = GM.runtime._input
-	# 自动播放待命：开场卡片播完（obj_mariostart 销毁）后启动回放。
-	if _auto_play_pending and auto_play and mode == Mode.IDLE and not manual_active:
+	# 回放待命：开场卡片播完（obj_mariostart 销毁）后开始注入按键。
+	if _pending_playback_frame >= 0 and mode == Mode.IDLE and not manual_active:
 		if not GM.instance_exists(A.obj_mariostart):
-			_begin_auto_playback()
+			var frame: int = _pending_playback_frame
+			_pending_playback_frame = -1
+			playback_index = clampi(frame, 0, frames.size())
+			_set_mode(Mode.PLAY)
 	if mode == Mode.PLAY:
 		playback_index += 1
 		if playback_index >= frames.size():
-			_finish_playback()
+			_finish_playback(true)
 	elif mode == Mode.RECORD:
 		frames.append(router.tas_capture_held())
 
@@ -204,13 +213,30 @@ func set_auto_play(enabled: bool) -> void:
 		return
 	auto_play = enabled
 	if not enabled:
-		_auto_play_pending = false
+		# 关闭自动播放只取消自动路径的待命，手动触发的回放待命不受影响。
+		if _pending_playback_auto:
+			_pending_playback_frame = -1
+			_pending_playback_auto = false
 	state_changed.emit()
 	if enabled:
 		_notify("自动播放已开启：进入关卡后自动回放")
 		maybe_auto_play()
 	else:
 		_notify("自动播放已关闭")
+
+
+## 开关「进关自动手柄」；开启时若已在游玩关卡内立即触发一次。
+func set_auto_manual(enabled: bool) -> void:
+	if auto_manual == enabled:
+		return
+	auto_manual = enabled
+	state_changed.emit()
+	if enabled:
+		_notify("进关自动手柄已开启：进入关卡第一时间接管输入")
+		if GM.runtime.room == A.rm_guardabot_play and not manual_active:
+			start_manual_input()
+	else:
+		_notify("进关自动手柄已关闭")
 
 
 ## 刚进入游玩关卡（或开启开关时已在关卡内）自动开始回放。
@@ -224,26 +250,29 @@ func maybe_auto_play() -> void:
 	# RNG 种子：每次进入游玩关卡重新播种，保证随机事件可复现。
 	if rng_seed_active:
 		GM.random_set_seed(rng_seed)
+	# 进关自动手柄：第一时间开启手动输入（优先于自动播放，
+	# manual_active 会自然拦住下方自动播放路径）。
+	if auto_manual and not manual_active:
+		start_manual_input()
 	if not auto_play or _auto_play_busy or manual_active:
 		return
-	if frames.is_empty() or start_snapshot.is_empty():
+	if frames.is_empty():
 		return
 	if mode != Mode.IDLE:
 		stop_all()
 	# 开场卡片（obj_mariostart：关卡名/作者卡 + 马里奥进场动画）还在播放时
-	# 不能立即恢复快照——快照会把它连同事物一起清掉，导致没有进场动画、
-	# 背景音乐也不会被正常拉起。等卡片自然播完再开始回放。
+	# 不能立即注入按键——先等卡片自然播完（与录制起点对齐）。
 	if GM.instance_exists(A.obj_mariostart):
-		_auto_play_pending = true
+		_pending_playback_frame = 0
+		_pending_playback_auto = true
 		return
-	_begin_auto_playback()
+	start_playback(0)
 
 
-## 开场卡片播完后的实际回放启动。
+## 开场卡片播完后的实际回放启动（自动播放路径）。
 func _begin_auto_playback() -> void:
-	_auto_play_pending = false
 	_auto_play_busy = true
-	var err: String = start_playback(0, true)
+	var err: String = start_playback(0)
 	_auto_play_busy = false
 	if err.is_empty():
 		_notify(Locale.tr_key(&"tas.auto_play_start") % frames.size())
@@ -294,6 +323,7 @@ func toggle_record() -> void:
 		level_hint = str(G.editor.guardabot_filename)
 		if level_hint.is_empty():
 			level_hint = str(G.levelguardabot)
+		room_hint = GM.runtime.room
 		savestates.clear()
 	_set_mode(Mode.RECORD)
 	_notify("TAS 录制开始%s" % ("（继续追加）" if not frames.is_empty() else ""))
@@ -305,32 +335,40 @@ func toggle_play() -> void:
 		stop_all()
 		_notify("TAS 回放已停止")
 		return
-	if start_playback(0, true).is_empty():
+	if start_playback(0).is_empty():
 		_notify("TAS 回放开始（%d 帧）" % frames.size())
 
 
-## 从指定帧开始回放；restore_start 时先恢复起始快照。
-## 快照房间与当前房间不一致且带有来源关卡信息时，先走原版载关流程。
-func start_playback(from_frame: int, restore_start: bool) -> String:
+## 从指定帧开始回放（纯按键模式）。
+## 只把录像按键注入当前会话，不恢复任何快照/状态：
+## - 房间与录制/导入时一致：直接注入。
+## - 房间不一致且来源关卡已知：先走原版载关流程再注入（跨会话导入回放）。
+## - 开场卡片还在播放：转入待命，卡片播完自动开始。
+func start_playback(from_frame: int) -> String:
 	if frames.is_empty():
 		last_error = "没有可回放的 TAS 录像，请先录制或导入"
 		_notify(last_error)
 		return last_error
-	if start_snapshot.is_empty():
-		last_error = "录像缺少起始快照，无法回放"
-		_notify(last_error)
-		return last_error
-	# 显式回放取消待命状态（避免回放结束后待命钩子再次触发）。
-	_auto_play_pending = false
-	if restore_start:
-		var snap_room: int = int(start_snapshot.get("runtime", {}).get("room", -1))
-		if snap_room != GM.runtime.room and not level_hint.is_empty():
-			G.levelguardabot = level_hint
-			G.nm_play = 0.0
-			GM.room_goto(A.rm_guardabot_play)
-			GM.tick()
-		TasSavestate.restore(start_snapshot)
-	playback_index = clampi(from_frame, 0, frames.size())
+	# 显式取消旧待命（避免回放结束后待命钩子再次触发）。
+	_pending_playback_frame = -1
+	_pending_playback_auto = false
+	var target_frame: int = clampi(from_frame, 0, frames.size())
+	if GM.runtime.room != room_hint:
+		if room_hint != A.rm_guardabot_play or level_hint.is_empty():
+			last_error = "当前房间与录像不一致（%d != %d），无法按键回放" % [GM.runtime.room, room_hint]
+			_notify(last_error)
+			return last_error
+		# 跨会话：按来源关卡载入游玩关卡。
+		G.levelguardabot = level_hint
+		G.nm_play = 0.0
+		GM.room_goto(A.rm_guardabot_play)
+		GM.tick()
+	if GM.instance_exists(A.obj_mariostart):
+		# 开场卡片播放中：待命，卡片播完后由 after_tick 启动注入。
+		_pending_playback_frame = target_frame
+		state_changed.emit()
+		return ""
+	playback_index = target_frame
 	_set_mode(Mode.PLAY)
 	return ""
 
@@ -353,6 +391,9 @@ func toggle_pause() -> void:
 		_notify("TAS 继续回放")
 	elif mode == Mode.IDLE:
 		# 自由逐帧：暂停引擎，等待手动步进。
+		# TAS 主动暂停记为“可恢复到运行”，避免污染 _was_auto_tick
+		# 导致回放结束后引擎停在暂停态（卡住）。
+		_was_auto_tick = true
 		GM.auto_tick = false
 		state_changed.emit()
 		_notify("逐帧模式（F9/步进推进）")
@@ -365,6 +406,7 @@ func step_frame() -> void:
 		step_manual(1)
 		return
 	if mode == Mode.IDLE and GM.auto_tick:
+		_was_auto_tick = true
 		GM.auto_tick = false
 	if mode == Mode.PLAY_PAUSE or (mode == Mode.IDLE and not GM.auto_tick):
 		var router: InputRouter = GM.runtime._input
@@ -376,12 +418,14 @@ func step_frame() -> void:
 			router.tas_override_active = false
 			playback_index += 1
 			if playback_index >= frames.size():
-				_finish_playback()
+				# 逐帧走完录像：引擎保持当前暂停态（用户在逐帧操作中）。
+				_finish_playback(false)
 		state_changed.emit()
 
 
 func stop_all() -> void:
-	_auto_play_pending = false
+	_pending_playback_frame = -1
+	_pending_playback_auto = false
 	var was_manual: bool = manual_active
 	manual_active = false
 	_set_mode(Mode.IDLE)
@@ -389,10 +433,14 @@ func stop_all() -> void:
 		GM.auto_tick = _manual_prev_auto_tick
 
 
-func _finish_playback() -> void:
+## 回放结束。resume_running=true（连续回放跑完）：引擎恢复运行；
+## false（逐帧步进走完）：保持当前暂停态。纯按键回放不碰任何游戏状态，
+## 输入路由立即交还玩家，不会出现回放后卡住/按键失效。
+func _finish_playback(resume_running: bool = true) -> void:
 	mode = Mode.IDLE
 	GM.runtime._input.tas_override_active = false
-	GM.auto_tick = _was_auto_tick
+	if resume_running:
+		GM.auto_tick = true
 	state_changed.emit()
 	_notify("TAS 回放结束（%d 帧）" % frames.size())
 
@@ -631,11 +679,12 @@ func import_tas(filename: String) -> String:
 		return last_error
 	var snapshot: Dictionary = _snapshot_from_base64(str(doc.get("state", "")))
 	if snapshot.is_empty():
-		last_error = _fail("TAS 文件缺少起始快照，无法回放")
-		return last_error
+		# 纯按键回放不依赖快照；缺快照仅提示，不影响回放。
+		_notify("录像无起始快照，按纯按键模式回放")
 	frames = imported
 	playback_index = 0
 	level_hint = str(doc.get("level", ""))
+	room_hint = int(doc.get("room", -1))
 	start_snapshot = snapshot
 	savestates.clear()
 	stop_all()
@@ -754,6 +803,9 @@ func reset() -> void:
 	Engine.time_scale = 1.0
 	last_error = ""
 	level_hint = ""
+	room_hint = -1
+	_pending_playback_frame = -1
+	_pending_playback_auto = false
 	last_state_slot = -1
 	manual_active = false
 	manual_keys = PackedInt32Array()

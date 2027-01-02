@@ -227,6 +227,9 @@ func _auto_manual_pass() -> void:
 	ok(GM.tas.manual_active, "进入关卡第一时间开启 TAS 虚拟手柄")
 	ok(GM.tas.mode == TasManager.Mode.RECORD, "自动手柄同步开始录制")
 	ok(not GM.auto_tick, "引擎暂停等待逐帧步进")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	ok(NativeUI.has_tas_input(), "自动模式下虚拟手柄浮窗自动出现")
 	# 手动输入优先：同时开启自动播放时不会被回放抢走。
 	GM.tas.set_auto_play(true)
 	ok(GM.tas.mode == TasManager.Mode.RECORD and GM.tas.manual_active,
@@ -234,8 +237,8 @@ func _auto_manual_pass() -> void:
 	GM.tas.set_auto_play(false)
 	GM.tas.set_auto_manual(false)
 	ok(not GM.tas.auto_manual, "进关自动手柄已关闭")
-	GM.tas.stop_manual_input()
-	ok(not GM.tas.manual_active and GM.tas.mode == TasManager.Mode.IDLE, "手动输入已结束")
+	NativeUI.close_tas_input()
+	ok(not NativeUI.has_tas_input() and not GM.tas.manual_active, "关闭浮窗结束手动输入")
 
 
 ## 回档黑屏回归：读档恢复时必须同步重建绘制状态，不再黑屏等下一次 tick。
@@ -339,7 +342,7 @@ func _ready() -> void:
 
 	_rng_input_pass()
 	_auto_play_pass()
-	_auto_manual_pass()
+	await _auto_manual_pass()
 	_restore_draw_pass()
 
 	# 清理测试文件。

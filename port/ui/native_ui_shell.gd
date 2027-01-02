@@ -170,14 +170,14 @@ func show_tas_input() -> bool:
 	_tas_input_room = GM.room
 	_tas_input = TAS_INPUT.new() as TasInputPanel
 	_tas_input.name = "TasInputPanel"
-	_tas_input.closed.connect(close_tas_input)
+	_tas_input.closed.connect(func() -> void: close_tas_input(true))
 	_safe.add_child(_tas_input)
 	_tas_input.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_update_touch()
 	return true
 
 
-func close_tas_input() -> void:
+func close_tas_input(user_closed: bool = false) -> void:
 	if _tas_input == null:
 		return
 	_tas_input.hide()
@@ -185,6 +185,10 @@ func close_tas_input() -> void:
 	_tas_input = null
 	_tas_input_room = -1
 	GM.tas.stop_manual_input()
+	# 自动模式下用户主动关窗视为退出自动接管，避免下一帧又被自动拉起；
+	# 换房/输入结束等内部关窗不动开关，重进关卡时会自动重新接管。
+	if user_closed and GM.tas.auto_manual:
+		GM.tas.set_auto_manual(false)
 	_update_touch()
 
 
@@ -477,6 +481,9 @@ func _physics_process(_delta: float) -> void:
 	hd_ui.sync_room(GM.room, _room_overlays_enabled())
 	if _tas_input != null and (GM.room != _tas_input_room or not GM.tas.manual_active):
 		close_tas_input()
+	# 进关自动手柄：自动模式下浮窗随会话自动出现（含重进关卡、开关开启时已在关卡内）。
+	if GM.tas.auto_manual and GM.room == A.rm_guardabot_play and _tas_input == null and GM.tas.can_record():
+		show_tas_input()
 	if (_panel != null or _settings != null) and GM.room != _opened_in_room:
 		var keep_mp: bool = _panel != null and _panel.get_script() != null and (
 			str(_panel.get_script().resource_path).begins_with("res://ui/hd/multiplayer/")
@@ -515,7 +522,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _tas_input != null and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		close_tas_input()
+		close_tas_input(true)
 		return
 	if _panel != null or _settings != null:
 		return
